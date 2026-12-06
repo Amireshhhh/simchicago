@@ -33,3 +33,12 @@ def test_pending_dates(tmp_path, monkeypatch):
     assert P["W3"] == "2026-12-14"          # 2026-11-13 + 27 days = 2026-12-10 (Thu) -> next Monday
     assert P["W10"] == "2027-02-21"         # 2026-11-23 + 83 days = 2027-02-14, + 7-day crime lag
     assert P["W2"] == "2027-01-09"          # 56 days and 8 dates of each day type, holidays (calendar table) excluded
+
+
+def test_portal_freshness_fact(tmp_path, monkeypatch):
+    monkeypatch.setattr(F, "REPORTS", tmp_path)
+    _write(tmp_path, "portal/freshness.json", {"portals": {
+        "a": {"portal": "City of A", "declared_daily": 20, "declared_daily_overdue": 5, "fetched_utc": "2026-12-06T00:00:00"},
+        "b": {"portal": "B", "declared_daily": 10, "declared_daily_overdue": 6, "fetched_utc": "2026-12-05T00:00:00"}}})
+    m = next(x for x in F.measured() if x["id"] == "portal-freshness")
+    assert m["headline"].startswith("A: 5 of 20 (25%); B: 6 of 10 (60%)") and "2026-12-05" in m["headline"] and m["number"] == "60% max"

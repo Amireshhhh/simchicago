@@ -1,4 +1,4 @@
-"""The City of Chicago data portal catalog, with freshness measured against each dataset's own
+"""Open data portal catalogs (Chicago, New York City, Los Angeles), with freshness measured against each dataset's own
 declared update frequency (python -m simchi.portal.catalog).
 
 Source: the portal's catalog API (https://data.cityofchicago.org/api/catalog/v1), all assets of
@@ -13,6 +13,10 @@ type "dataset". For each dataset:
                   static (no declared period and older than 30 days). The grace exists because
                   data_updated_at only changes when the data change.
 Nothing here judges why a dataset is stale; many are historical by design.
+
+Other portals (PORTALS): the same rules with each portal's own frequency field: New York City
+"Update_Update-Frequency", Los Angeles "Committed-Update-Frequency_Refresh-rate".
+    python -m simchi.portal.catalog [--city chicago|nyc|la] [--save] [--viewer]
 """
 
 from __future__ import annotations
@@ -27,12 +31,19 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from simchi.paths import DATA, VIEWER
+from simchi.paths import DATA, REPORTS, VIEWER
 
+PORTALS = {"chicago": {"domain": "data.cityofchicago.org", "name": "City of Chicago", "freq": "Metadata_Frequency", "owner": "Metadata_Data-Owner"},
+           "nyc": {"domain": "data.cityofnewyork.us", "name": "New York City", "freq": "Update_Update-Frequency", "owner": "Dataset-Information_Agency"},
+           "la": {"domain": "data.lacity.org", "name": "City of Los Angeles", "freq": "Committed-Update-Frequency_Refresh-rate", "owner": "Data-Owner_Department"}}
 CATALOG_URL = "https://data.cityofchicago.org/api/catalog/v1"
 OUT = DATA / "portal" / "catalog.json.gz"
+
+
+def catalog_url(city: str = "chicago") -> str:
+    return f"https://{PORTALS[city]['domain']}/api/catalog/v1"
 _PERIODS = [(r"bi-?weekly|every (two|2) weeks", 14), (r"semi-?annual|twice a year|every (six|6) months", 183),
-            (r"daily|every day|nightly|real[- ]time|hourly|every hour|per hour|every \\d+ minutes|times (a|per) day", 1), (r"weekly|every week", 7),
+            (r"daily|every day|nightly|real[- ]time|hourly|every hour|per hour|every \d+ minutes|times (a|per) day|every weekday|weekdays", 1), (r"weekly|every week", 7),
             (r"monthly|every month", 31), (r"quarterly|every (three|3) months", 92), (r"annual|yearly|every year", 366)]
 
 
@@ -63,14 +74,14 @@ def status(age_days: float | None, period: int | None) -> str:
     return "late" if age_days <= max(2 * period, GRACE_DAYS) else "overdue"
 
 
-def fetch_raw(timeout: int = 120) -> list:
-    out, off = [], 0
+def fetch_raw(timeout: int = 120, city: str = "chicago") -> list:
+    out, off, dom = [], 0, PORTALS[city]["domain"]
     while True:
-        q = urllib.parse.urlencode({"domains": "data.cityofchicago.org", "search_context": "data.cityofchicago.org",
+        q = urllib.parse.urlencode({"domains": dom, "search_context": dom,
                                     "only": "dataset", "limit": 1000, "offset": off})
         for attempt in range(3):
             try:
-                with urllib.request.urlopen(f"{CATALOG_URL}?{q}", timeout=timeout) as r:
+                with urllib.request.urlopen(f"{catalog_url(city)}?{q}", timeout=timeout) as r:
                     page = json.load(r)
                 break
             except Exception:
@@ -83,8 +94,9 @@ def fetch_raw(timeout: int = 120) -> list:
         off += 1000
 
 
-def normalise(raw: list, now: dt.datetime | None = None) -> dict:
+def normalise(raw: list, now: dt.datetime | None = None, city: str = "chicago") -> dict:
     now = now or dt.datetime.now(dt.timezone.utc)
+    P = PORTALS[city]
     rows = []
     for r in raw:
         x = r["resource"]
@@ -96,12 +108,12 @@ def normalise(raw: list, now: dt.datetime | None = None) -> dict:
         if upd:
             t = dt.datetime.fromisoformat(upd.replace("Z", "+00:00"))
             age = round((now - t).total_seconds() / 86400.0, 1)
-        declared = md.get("Metadata_Frequency", "")
+        declared = md.get(P["freq"], "")
         per = parse_period(declared)
         pv = x.get("page_views") or {}
         rows.append({
             "id": x["id"], "name": x["name"], "category": r["classification"].get("domain_category"),
-            "description": (x.get("description") or "")[:600], "owner": md.get("Metadata_Data-Owner") or x.get("attribution"),
+            "description": (x.get("description") or "")[:600], "owner": md.get(P["owner"]) or x.get("attribution"),
             "updated": upd, "age_days": age, "declared": declared, "period_days": per, "status": status(age, per),
             "time_period": md.get("Metadata_Time-Period"),
             "columns": [{"name": n, "field": f, "type": ty} for n, f, ty in zip(x.get("columns_name", []), x.get("columns_field_name", []),
@@ -110,7 +122,7 @@ def normalise(raw: list, now: dt.datetime | None = None) -> dict:
             "downloads": x.get("download_count"), "link": r.get("permalink") or r.get("link"),
         })
     rows.sort(key=lambda d: -(d["views_month"] or 0))
-    return {"source": CATALOG_URL, "fetched_utc": now.replace(microsecond=0).isoformat(), "datasets": rows, "summary": summary(rows)}
+    return {"source": catalog_url(city), "city": city, "portal": P["name"], "domain": P["domain"], "fetched_utc": now.replace(microsecond=0).isoformat(), "datasets": rows, "summary": summary(rows)}
 
 
 def summary(rows: list) -> dict:
@@ -138,22 +150,36 @@ def load(path: Path = OUT) -> dict:
         return json.load(f)
 
 
-def export_viewer(cat: dict | None = None, out: Path | None = None) -> Path:
+def export_viewer(cat: dict | None = None, out: Path | None = None, city: str = "chicago") -> Path:
     cat = cat or load()
-    out = Path(out) if out else VIEWER / "dist" / "data" / "portal" / "catalog.json"
+    out = Path(out) if out else VIEWER / "dist" / "data" / "portal" / ("catalog.json" if city == "chicago" else f"catalog_{city}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     slim = {**cat, "datasets": [{k: v for k, v in d.items() if k != "description"} | {"description": d["description"][:240]} for d in cat["datasets"]]}
     out.write_text(json.dumps(slim, separators=(",", ":")))
     return out
 
 
+def report(cat: dict, path: Path | None = None) -> Path:
+    """Add this portal's summary to reports/portal/freshness.json (one entry per portal)."""
+    path = Path(path) if path else REPORTS / "portal" / "freshness.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cur = json.loads(path.read_text()) if path.exists() else {"rules": "simchi/portal/catalog.py docstring", "portals": {}}
+    cur["portals"][cat.get("city", "chicago")] = {"portal": cat.get("portal", "City of Chicago"), "domain": cat.get("domain", "data.cityofchicago.org"),
+                                                  "fetched_utc": cat["fetched_utc"], **cat["summary"]}
+    path.write_text(json.dumps(cur, indent=1, sort_keys=True))
+    return path
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    cat = normalise(fetch_raw())
+    city = argv[argv.index("--city") + 1] if "--city" in argv else "chicago"
+    cat = normalise(fetch_raw(city=city), city=city)
     if "--save" in argv:
-        save(cat)
+        save(cat, OUT if city == "chicago" else OUT.with_name(f"catalog_{city}.json.gz"))
     if "--viewer" in argv:
-        export_viewer(cat)
+        export_viewer(cat, city=city)
+    if "--report" in argv:
+        report(cat)
     print(json.dumps(cat["summary"], indent=1))
 
 

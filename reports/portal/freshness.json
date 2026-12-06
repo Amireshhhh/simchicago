@@ -1,0 +1,62 @@
+{
+ "portals": {
+  "chicago": {
+   "datasets": 928,
+   "declared_daily": 110,
+   "declared_daily_overdue": 34,
+   "domain": "data.cityofchicago.org",
+   "fetched_utc": "2026-12-06T06:53:56+00:00",
+   "median_age_days": 2377.3,
+   "older_than_1y": 708,
+   "older_than_5y": 523,
+   "portal": "City of Chicago",
+   "status": {
+    "fresh": 159,
+    "late": 20,
+    "overdue": 341,
+    "static": 408
+   },
+   "updated_within_7d": 104,
+   "with_declared_period": 496
+  },
+  "la": {
+   "datasets": 361,
+   "declared_daily": 25,
+   "declared_daily_overdue": 16,
+   "domain": "data.lacity.org",
+   "fetched_utc": "2026-12-06T06:53:15+00:00",
+   "median_age_days": 2959.5,
+   "older_than_1y": 283,
+   "older_than_5y": 237,
+   "portal": "City of Los Angeles",
+   "status": {
+    "fresh": 61,
+    "late": 8,
+    "overdue": 150,
+    "static": 142
+   },
+   "updated_within_7d": 43,
+   "with_declared_period": 212
+  },
+  "nyc": {
+   "datasets": 2425,
+   "declared_daily": 137,
+   "declared_daily_overdue": 23,
+   "domain": "data.cityofnewyork.us",
+   "fetched_utc": "2026-12-06T06:53:14+00:00",
+   "median_age_days": 1088.4,
+   "older_than_1y": 1467,
+   "older_than_5y": 1069,
+   "portal": "New York City",
+   "status": {
+    "fresh": 766,
+    "late": 98,
+    "overdue": 276,
+    "static": 1285
+   },
+   "updated_within_7d": 338,
+   "with_declared_period": 1089
+  }
+ },
+ "rules": "simchi/portal/catalog.py docstring"
+}

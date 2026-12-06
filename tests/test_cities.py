@@ -56,3 +56,19 @@ def test_gtfs_rail_routes_longest_shape_and_stations(monkeypatch):
     assert len(line["geometry"]["coordinates"]) == 3                       # the longest shape was chosen (not simplified away: off-line point)
     st = next(f for f in fc["features"] if f["properties"]["kind"] == "station")
     assert st["properties"]["name"] == "Main St"
+
+
+def test_catalog_uses_each_portals_frequency_field_and_reports(tmp_path):
+    import datetime as dt
+    import json
+
+    from simchi.portal import catalog as K
+    now = dt.datetime(2026, 12, 6, tzinfo=dt.timezone.utc)
+    raw = [{"resource": {"id": "abcd-1234", "name": "x", "type": "dataset", "data_updated_at": "2026-10-01T00:00:00Z"},
+            "classification": {"domain_metadata": [{"key": "Update_Update-Frequency", "value": "Daily"}, {"key": "Dataset-Information_Agency", "value": "DOT"}]}}]
+    cat = K.normalise(raw, now=now, city="nyc")
+    d = cat["datasets"][0]
+    assert d["period_days"] == 1 and d["status"] == "overdue" and d["owner"] == "DOT" and cat["domain"] == "data.cityofnewyork.us"
+    assert K.parse_period("Every weekday") == 1 and K.parse_period("every 15 minutes") == 1
+    out = K.report(cat, tmp_path / "f.json")
+    assert json.loads(out.read_text())["portals"]["nyc"]["declared_daily_overdue"] == 1

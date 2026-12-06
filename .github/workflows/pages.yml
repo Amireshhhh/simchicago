@@ -64,8 +64,12 @@ jobs:
           npm run build
           npm test
 
-      - name: Refresh the City data portal catalog (freshness board); keeps the committed snapshot on failure
-        run: python -m simchi.portal.catalog --viewer || echo "catalog refresh failed; using data/portal/catalog.json.gz"
+      - name: Refresh the Chicago, NYC and LA data portal catalogs (freshness board); keeps the committed snapshots on failure
+        run: |
+          python -m simchi.portal.catalog --viewer --report || echo "catalog refresh failed; using data/portal/catalog.json.gz"
+          for c in nyc la; do
+            python -m simchi.portal.catalog --city $c --viewer --report || python -c "from simchi.portal import catalog as C; C.export_viewer(C.load(C.OUT.with_name('catalog_$c.json.gz')), city='$c')" || echo "$c catalog unavailable"
+          done
 
       - name: Benches layer (OpenStreetMap via Overpass + CTA shelter list); the map shows none if this fails
         run: python -m simchi.benches --out viewer/dist/data/map || echo "benches build failed"

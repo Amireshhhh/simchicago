@@ -5,8 +5,8 @@
   "tests": 9,
   "passed": 4,
   "failed": 5,
-  "measured": 4,
-  "pending": 2
+  "measured": 5,
+  "pending": 3
  },
  "tested": [
   {
@@ -314,10 +314,46 @@
    }
   },
   {
+   "id": "portal-freshness",
+   "title": "Open data that promises daily updates but has not changed in over 30 days",
+   "domain": "open data portals",
+   "headline": "Chicago: 34 of 110 (31%); Los Angeles: 16 of 25 (64%); New York City: 23 of 137 (17%). Catalogs read 2026-12-06; 'overdue' = unchanged for more than max(2 declared periods, 30 days).",
+   "number": "64% max",
+   "note": "promised vs delivered",
+   "brief": null,
+   "sources": [
+    "reports/portal/freshness.json"
+   ],
+   "chart": {
+    "type": "bars",
+    "rows": [
+     {
+      "label": "Chicago",
+      "value": 0.3090909090909091,
+      "ceiling": 1.0,
+      "text": "34 of 110"
+     },
+     {
+      "label": "Los Angeles",
+      "value": 0.64,
+      "ceiling": 1.0,
+      "text": "16 of 25"
+     },
+     {
+      "label": "New York City",
+      "value": 0.1678832116788321,
+      "ceiling": 1.0,
+      "text": "23 of 137"
+     }
+    ],
+    "note": "Share of each portal's datasets declared as updated daily whose data have not changed in over 30 days."
+   }
+  },
+  {
    "id": "cta-frequent-network-scheduled",
-   "title": "Frequent Network bus routes provide service every 10 minutes or better between 6 a.m. and 9 p.m. on weekdays a",
+   "title": "CTA Frequent Network: a bus every 10 minutes or better, 6 a.m. to 9 p.m. on weekdays (scheduled)",
    "domain": "Chicago Transit Authority",
-   "headline": "99.9% of route-hours meet it; exceptions: #54",
+   "headline": "99.9% of route-hours are scheduled to meet it; exceptions: #54. Status: not met.",
    "number": "not met",
    "note": "promised vs delivered",
    "brief": null,
@@ -327,9 +363,9 @@
   },
   {
    "id": "vision-zero-zero-deaths-2026",
-   "title": "Vision Zero is Chicago's commitment to eliminating death and serious injury from traffic crashes by 2026.",
+   "title": "Vision Zero: zero traffic deaths by 2026",
    "domain": "City of Chicago (Vision Zero Chicago)",
-   "headline": "82 in 2026 (data through 2026-09-27)",
+   "headline": "82 traffic deaths in 2026 so far (data through 2026-09-27). Status: missed.",
    "number": "missed",
    "note": "promised vs delivered",
    "brief": null,
@@ -339,9 +375,9 @@
   },
   {
    "id": "vision-zero-zero-serious-injuries-2026",
-   "title": "Vision Zero is Chicago's commitment to eliminating death and serious injury from traffic crashes by 2026.",
+   "title": "Vision Zero: zero traffic serious injuries by 2026",
    "domain": "City of Chicago (Vision Zero Chicago)",
-   "headline": "1,588 in 2026 (data through 2026-11-25)",
+   "headline": "1,588 traffic serious injuries in 2026 so far (data through 2026-11-25). Status: missed.",
    "number": "missed",
    "note": "promised vs delivered",
    "brief": null,
@@ -364,6 +400,13 @@
    "earliest": "2026-12-14",
    "rule": "28 days of archive; the weekly job runs on Mondays",
    "code": "simchi/transit/stop_time.py"
+  },
+  {
+   "id": "W10",
+   "title": "Long train gaps and crime at CTA rail locations",
+   "earliest": "2027-02-21",
+   "rule": "84 dates of station headways (amendment 1) + 7-day crime data lag",
+   "code": "simchi/transit/train_gaps.py"
   }
  ]
 }

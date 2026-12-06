@@ -25,16 +25,22 @@ VENDOR = {ln.strip() for ln in (Path(__file__).parent / "vendor_tokens.txt").rea
 
 
 def _portal_column_names():
-    """Column names and field names of City of Chicago datasets (public metadata in the committed
-    catalog snapshot) that merely have a key's shape, e.g. relHumidAmbient24HourMean."""
+    """Column names and field names of open data portal datasets (Chicago, NYC, LA: public metadata in
+    the committed catalog snapshots and the published catalog exports) that merely have a key's
+    shape, e.g. relHumidAmbient24HourMean. The CTA key values themselves are still matched first
+    (test_vendor_allowlist_never_hides_a_real_key_value)."""
     import gzip
     import json
-    p = ROOT / "data" / "portal" / "catalog.json.gz"
-    if not p.exists():
-        return set()
-    with gzip.open(p, "rt") as f:
-        cat = json.load(f)
-    return {t for d in cat["datasets"] for c in d["columns"] for t in (c["name"], c["field"])}
+    cats = []
+    for p in sorted((ROOT / "data" / "portal").glob("catalog*.json.gz")):
+        with gzip.open(p, "rt") as f:
+            cats.append(json.load(f))
+    for p in sorted((ROOT / "viewer" / "dist" / "data" / "portal").glob("catalog*.json")):
+        try:
+            cats.append(json.loads(p.read_text()))
+        except ValueError:
+            pass
+    return {t for cat in cats for d in cat.get("datasets", []) for c in d.get("columns", []) for t in (c.get("name") or "", c.get("field") or "")}
 
 
 VENDOR |= {m for t in _portal_column_names() for rx in (BUS_LIKE, TRAIN_LIKE) for m in rx.findall(t)}

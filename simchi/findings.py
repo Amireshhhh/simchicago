@@ -112,13 +112,30 @@ def measured() -> list:
                     "number": f"{hi:.1%} max", "note": "descriptive, not causal", "brief": "docs/briefs/crash-concentration.md",
                     "sources": ["reports/safety/robustness.json", "reports/safety/crash_ranking.json"],
                     "chart": {"type": "bars", "rows": [{"label": str(y["test_year"]), "value": y["all_sites"]["raw"], "ceiling": y["all_sites"]["oracle"]} for y in rb["years"]]}})
+    pf = _r("portal/freshness.json")
+    if pf and len(pf["portals"]) > 1:
+        P = pf["portals"]
+        rows = [{"label": v["portal"].replace("City of ", ""), "value": v["declared_daily_overdue"] / v["declared_daily"], "ceiling": 1.0,
+                 "text": f"{v['declared_daily_overdue']} of {v['declared_daily']}"} for v in P.values() if v["declared_daily"]]
+        out.append({"id": "portal-freshness", "title": "Open data that promises daily updates but has not changed in over 30 days", "domain": "open data portals",
+                    "headline": "; ".join(f"{r['label']}: {r['text']} ({r['value']:.0%})" for r in rows) +
+                                f". Catalogs read {min(v['fetched_utc'] for v in P.values())[:10]}; 'overdue' = unchanged for more than max(2 declared periods, 30 days).",
+                    "number": f"{max(r['value'] for r in rows):.0%} max", "note": "promised vs delivered", "brief": None,
+                    "sources": ["reports/portal/freshness.json"],
+                    "chart": {"type": "bars", "rows": rows, "note": "Share of each portal's datasets declared as updated daily whose data have not changed in over 30 days."}})
     cm = _r("commitments/status.json")
     if cm:
         for c in cm["commitments"]:
             if c["status"] in ("not met", "missed", "met", "on track"):
-                head = (f"{c['share_meeting'] * 100:.1f}% of route-hours meet it; exceptions: " + ", ".join(f"#{r}" for r in c.get("routes_short", {}))
-                        if c["rule"] == "frequent_scheduled" else f"{c['count']:,.0f} in {c['query']['year']} (data through {c['data_through']})")
-                out.append({"id": c["id"], "title": c["quote"][:110], "domain": c["agency"], "headline": head, "number": c["status"],
+                if c["rule"] == "frequent_scheduled":
+                    title = "CTA Frequent Network: a bus every 10 minutes or better, 6 a.m. to 9 p.m. on weekdays (scheduled)"
+                    head = f"{c['share_meeting'] * 100:.1f}% of route-hours are scheduled to meet it; exceptions: " + ", ".join(f"#{r}" for r in c.get("routes_short", {}))
+                else:
+                    what = "deaths" if "death" in c["id"] else "serious injuries" if "injur" in c["id"] else c["id"]
+                    title = f"Vision Zero: zero traffic {what} by {c['query']['year']}"
+                    head = f"{c['count']:,.0f} traffic {what} in {c['query']['year']} so far (data through {c['data_through']})"
+                head += f". Status: {c['status']}."
+                out.append({"id": c["id"], "title": title, "domain": c["agency"], "headline": head, "number": c["status"],
                             "note": "promised vs delivered", "brief": None, "sources": ["reports/commitments/status.json"]})
     return out
 

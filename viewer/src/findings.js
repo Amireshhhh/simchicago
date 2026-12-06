@@ -17,10 +17,10 @@ function eventChart(points) {
     <text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle">weeks from joining the Frequent Network</text></svg>`;
 }
 
-function barsChart(rows) {
+function barsChart(rows, note) {
   const max = Math.max(...rows.map(r => r.ceiling));
-  return `<div class="fbars">${rows.map(r => `<div class="fbar"><span>${esc(r.label)}</span><div class="track"><i class="ceil" style="width:${r.ceiling / max * 100}%"></i><i class="val" style="width:${r.value / max * 100}%"></i></div><b>${(r.value * 100).toFixed(1)}% <em>/ ${(r.ceiling * 100).toFixed(1)}%</em></b></div>`).join('')}
-    <p class="fnote">Solid: share of next year's serious crashes on the 100 worst sites by past counts. Faint: the most any 100 sites could hold (hindsight).</p></div>`;
+  return `<div class="fbars">${rows.map(r => `<div class="fbar"><span>${esc(r.label)}</span><div class="track"><i class="ceil" style="width:${r.ceiling / max * 100}%"></i><i class="val" style="width:${r.value / max * 100}%"></i></div><b>${(r.value * 100).toFixed(1)}% <em>${r.text ? esc(r.text) : `/ ${(r.ceiling * 100).toFixed(1)}%`}</em></b></div>`).join('')}
+    <p class="fnote">${esc(note || "Solid: share of next year's serious crashes on the 100 worst sites by past counts. Faint: the most any 100 sites could hold (hindsight).")}</p></div>`;
 }
 
 const gh = (repo, path) => `${repo}/blob/main/${path}`;
@@ -60,7 +60,7 @@ export function renderFindings(root, F) {
     <h2>Tests</h2><div class="fgrid">${T.map(t => testCard(F, t)).join('')}</div>
     <h2>Measured facts</h2><div class="fgrid">${F.measured.map(m => `<article class="fcard info${m.chart ? ' wide' : ''}">
       <header><span class="st info"><b>i</b>${esc(m.note)}</span><span class="fid">${esc(m.id)}</span><span class="fdom">${esc(m.domain)}</span></header>
-      <h3>${esc(m.title)}</h3><p>${esc(m.headline)}</p>${m.chart && m.chart.type === 'bars' ? barsChart(m.chart.rows) : ''}${links(F, m)}</article>`).join('')}</div>
+      <h3>${esc(m.title)}</h3><p>${esc(m.headline)}</p>${m.chart && m.chart.type === 'bars' ? barsChart(m.chart.rows, m.chart.note) : ''}${links(F, m)}</article>`).join('')}</div>
     <h2>Scheduled tests</h2><p class="fnote">Earliest run dates follow each pre-registered data minimum, counted from the first archived day.</p>
     <div class="fpend">${F.pending.map(p => `<div><b>${esc(p.earliest)}</b><span class="fid">${esc(p.id)}</span><p>${esc(p.title)}</p><small>${esc(p.rule)}</small></div>`).join('')}</div>
     <p class="page-foot">Generated from ${esc(F.generated_from)}.</p></div>`;

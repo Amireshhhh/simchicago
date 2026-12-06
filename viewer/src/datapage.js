@@ -1,4 +1,4 @@
-// Data: the City of Chicago data portal catalog with measured freshness, searchable, with
+// Data: the Chicago, New York City and Los Angeles data portal catalogs with measured freshness, searchable, with
 // copy-paste access snippets (Python client, SODA URL). Read from data/portal/catalog.json.
 import { barList, countUp, fmt } from './charts.js';
 
@@ -13,13 +13,17 @@ const RIDERSHIP_BREAK = "CTA restated ridership from 2025-01-01 (automatic passe
 const METHOD_BREAKS = { 'jyb9-n7fm': RIDERSHIP_BREAK, '5neh-572f': RIDERSHIP_BREAK, '6iiy-9s97': RIDERSHIP_BREAK, 't2rn-p8d7': RIDERSHIP_BREAK, 'bynn-gwxy': RIDERSHIP_BREAK, 'w8km-9pzd': RIDERSHIP_BREAK };
 const ageTxt = d => d === null || d === undefined ? '–' : d < 1 ? 'today' : d < 60 ? `${Math.round(d)} d` : d < 730 ? `${Math.round(d / 30.4)} mo` : `${(d / 365.25).toFixed(1)} y`;
 
-export function renderData(root, C) {
-  if (!C) { root.innerHTML = '<div class="page-inner"><h1>Data</h1><p>No catalog export found.</p></div>'; return; }
+const CITY_TABS = [['chicago', 'Chicago'], ['nyc', 'New York'], ['la', 'Los Angeles']];
+export function renderData(root, C, { city = 'chicago', onCity = null } = {}) {
+  const tabs = `<div class="city-switch data-switch" role="tablist">${CITY_TABS.map(([k, v]) => `<button data-dcity="${k}" class="${k === city ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+  const wire = () => root.querySelectorAll('[data-dcity]').forEach(b => b.onclick = () => onCity && onCity(b.dataset.dcity));
+  if (!C) { root.innerHTML = `<div class="page-inner">${tabs}<h1>Data</h1><p>No catalog export found for this portal.</p></div>`; wire(); return; }
+  const dom = C.domain || 'data.cityofchicago.org', pname = C.portal || 'City of Chicago', isChi = dom === 'data.cityofchicago.org';
   const S = C.summary, D = C.datasets;
   const cats = [...new Set(D.map(d => d.category || 'Uncategorised'))].sort();
-  root.innerHTML = `<div class="page-inner">
-    <header class="page-head"><p class="eyebrow">Data</p><h1>Chicago's open data, with an honest freshness check</h1>
-      <p class="lede">All ${S.datasets} datasets on the City of Chicago data portal, checked against the update frequency each one declares. Catalog read ${esc(C.fetched_utc.slice(0, 10))} from the portal's catalog API.</p></header>
+  root.innerHTML = `<div class="page-inner">${tabs}
+    <header class="page-head"><p class="eyebrow">Data · ${esc(dom)}</p><h1>${esc(pname)} open data, with an honest freshness check</h1>
+      <p class="lede">All ${S.datasets} datasets on the ${esc(pname)} data portal, checked against the update frequency each one declares. Catalog read ${esc(C.fetched_utc.slice(0, 10))} from the portal's catalog API.</p></header>
     <div class="kpis">
       <div class="kpi"><span class="k">Datasets</span><b data-count="${S.datasets}">0</b><span class="d">${S.updated_within_7d} changed in the last 7 days</span></div>
       <div class="kpi"><span class="k">Median time since last data change</span><b>${(S.median_age_days / 365.25).toFixed(1)}<small> y</small></b><span class="d">${S.older_than_1y} older than 1 year, ${S.older_than_5y} older than 5</span></div>
@@ -42,14 +46,14 @@ export function renderData(root, C) {
     </section>
     <section class="sec"><h2>Use it from Python</h2>
       <div class="card"><pre class="code">from simchi.portal.client import Portal
-p = Portal()                          # optional: export SODA_APP_TOKEN=... for higher rate limits
+p = Portal(${isChi ? '' : `domain="${esc(dom)}"`})                          # optional: export SODA_APP_TOKEN=... for higher rate limits
 p.search("bus")                       # datasets by name, description or column
 p.info("ijzp-q8t2")                   # columns, last change, declared frequency, freshness status
 df = p.query("ijzp-q8t2", select="date, primary_type, community_area",
              where="date >= '2026-10-01'")   # every matching row, paged and typed, cached on disk</pre>
       <p class="note">Pages with a stable order so no row is skipped or repeated, converts each column to its declared type, retries with backoff, and caches each query until the City changes the data. Freshness rules: ${Object.values(ST).slice(0, 4).map(v => `<b>${v[0]}</b>: ${esc(v[2])}`).join('; ')}.</p></div>
     </section>
-    <footer class="page-foot">Source: City of Chicago data portal catalog API. "Overdue" measures time since the portal's last data change against the frequency the City declares; it does not say why (some datasets are seasonal, e.g. beach data, or historical).</footer></div>`;
+    <footer class="page-foot">Source: ${esc(pname)} data portal catalog API (${esc(dom)}). Not affiliated with ${esc(pname)}. "Overdue" measures time since the portal's last data change against the frequency the City declares; it does not say why (some datasets are seasonal, e.g. beach data, or historical).</footer></div>`;
 
   root.querySelectorAll('[data-count]').forEach(el => countUp(el, +el.dataset.count, { format: v => Math.round(v).toLocaleString('en-US') }));
   const byCat = {};
@@ -71,9 +75,10 @@ df = p.query("ijzp-q8t2", select="date, primary_type, community_area",
         <span class="dn">${esc(d.name)}</span><span class="dm">${esc(d.category || '')} · changed ${ageTxt(d.age_days)} ago${d.declared ? ` · declares “${esc(d.declared.slice(0, 40))}”` : ''} · ${fmt(d.views_month || 0)} views/mo</span></summary>
         <div class="dbody">${METHOD_BREAKS[d.id] ? `<p class="note"><b>Method break:</b> ${esc(METHOD_BREAKS[d.id])}</p>` : ''}<p>${esc(d.description)}</p>
         <p class="fine">${d.columns.length} columns: ${d.columns.slice(0, 18).map(c => `<code>${esc(c.field)}</code> ${esc(c.type)}`).join(', ')}${d.columns.length > 18 ? ' …' : ''}</p>
-        <pre class="code">df = Portal().query("${esc(d.id)}", limit=10_000)</pre>
-        <p class="fine">API: <code>https://data.cityofchicago.org/resource/${esc(d.id)}.json?$limit=100</code> · <a href="${esc(d.link)}" target="_blank" rel="noopener">portal page</a> · owner: ${esc(d.owner || '–')}</p></div></details>`).join('');
+        <pre class="code">df = Portal(${isChi ? '' : `domain="${esc(dom)}"`}).query("${esc(d.id)}", limit=10_000)</pre>
+        <p class="fine">API: <code>https://${esc(dom)}/resource/${esc(d.id)}.json?$limit=100</code> · <a href="${esc(d.link)}" target="_blank" rel="noopener">portal page</a> · owner: ${esc(d.owner || '–')}</p></div></details>`).join('');
   };
   ['#dq', '#dcat', '#dst', '#dsort'].forEach(s => root.querySelector(s).addEventListener('input', draw));
   draw();
+  wire();
 }

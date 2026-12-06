@@ -592,9 +592,13 @@ function applyModeLayers() {
   }
 }
 let dataDone = false, findingsDone = false;
+function loadPortal(city) {
+  const f = city === 'chicago' ? 'catalog.json' : `catalog_${city}.json`;
+  fetch(`data/portal/${f}`).then(r => r.ok ? r.json() : null).catch(() => null).then(c => renderData($('#dataBody'), c, { city, onCity: loadPortal }));
+}
 function renderMode() {
   if (mode === 'findings' && !findingsDone) { findingsDone = true; Promise.all([Promise.resolve({ renderFindings }), fetch('data/findings.json').then(r => r.ok ? r.json() : null).catch(() => null)]).then(([m, f]) => m.renderFindings($('#findingsBody'), f)); }
-  if (mode === 'data' && !dataDone) { dataDone = true; fetch('data/portal/catalog.json').then(r => r.ok ? r.json() : null).then(c => renderData($('#dataBody'), c)).catch(() => renderData($('#dataBody'), null)); }
+  if (mode === 'data' && !dataDone) { dataDone = true; loadPortal('chicago'); }
   if (mode === 'overview' && !overviewDone && insights) { renderOverview($('#overviewBody'), insights, D); overviewDone = true; wireCards(); }
   if (mode === 'insights' && !insightsDone && insights) { renderInsights($('#insightsBody'), insights); insightsDone = true; }
 }
