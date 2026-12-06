@@ -380,6 +380,23 @@ computed; commitments in `data/commitments.toml`, Frequent Network routes and da
 | Deaths -20% and serious injuries -35% by 2020 | not measurable | the plan states no baseline year |
 | High Crash Areas -40%; hardship-community deaths -25% by 2020 | not measurable | area boundaries not mirrored; victims' home community is not public |
 
+## Open data portal freshness: Chicago, New York City, Los Angeles (measured, not a test)
+
+`python -m simchi.portal.catalog --city chicago|nyc|la --report` (→ `reports/portal/freshness.json`);
+rules in the docstring of `simchi/portal/catalog.py` (unchanged from the Chicago freshness board; each
+portal's own declared-frequency field). Catalogs read 2026-12-06:
+
+| Portal | Datasets | Declared daily | Declared daily, unchanged > 30 days | Behind own declared schedule |
+|---|---|---|---|---|
+| City of Chicago | 928 | 110 | 34 (31%) | 341 of 496 |
+| New York City | 2,425 | 137 | 23 (17%) | 276 of 1,089 |
+| City of Los Angeles | 361 | 25 | 16 (64%) | 150 of 212 |
+
+Descriptive. It measures time since each portal's last data-change timestamp against the frequency
+the portal declares; it does not say why a dataset stopped (some are seasonal or discontinued). The
+parser fix in the same commit ('every N minutes' had never matched; 'every weekday' added) changes the
+parsed period of no Chicago dataset (checked on the 2026-11-18 snapshot, 928 datasets).
+
 ## Polling archive and delivered service (W2) and seconds per stop (W3)
 
 **W2** (design pre-registered 409f44b, docstring of `simchi/transit/archive.py`): durable,

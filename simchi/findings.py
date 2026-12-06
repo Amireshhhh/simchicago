@@ -128,10 +128,10 @@ def measured() -> list:
         for c in cm["commitments"]:
             if c["status"] in ("not met", "missed", "met", "on track"):
                 if c["rule"] == "frequent_scheduled":
-                    title = "CTA Frequent Network: a bus every 10 minutes or better, 6 a.m. to 9 p.m. on weekdays (scheduled)"
+                    title = "CTA Frequent Network: a bus every 10 minutes or better, 6 a.m.-9 p.m. weekdays and 9 a.m.-9 p.m. weekends (scheduled)"
                     head = f"{c['share_meeting'] * 100:.1f}% of route-hours are scheduled to meet it; exceptions: " + ", ".join(f"#{r}" for r in c.get("routes_short", {}))
                 else:
-                    what = "deaths" if "death" in c["id"] else "serious injuries" if "injur" in c["id"] else c["id"]
+                    what = "deaths" if "death" in c["id"] else "serious (incapacitating) injuries" if "injur" in c["id"] else c["id"]
                     title = f"Vision Zero: zero traffic {what} by {c['query']['year']}"
                     head = f"{c['count']:,.0f} traffic {what} in {c['query']['year']} so far (data through {c['data_through']})"
                 head += f". Status: {c['status']}."

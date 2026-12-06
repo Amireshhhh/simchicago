@@ -351,7 +351,7 @@
   },
   {
    "id": "cta-frequent-network-scheduled",
-   "title": "CTA Frequent Network: a bus every 10 minutes or better, 6 a.m. to 9 p.m. on weekdays (scheduled)",
+   "title": "CTA Frequent Network: a bus every 10 minutes or better, 6 a.m.-9 p.m. weekdays and 9 a.m.-9 p.m. weekends (scheduled)",
    "domain": "Chicago Transit Authority",
    "headline": "99.9% of route-hours are scheduled to meet it; exceptions: #54. Status: not met.",
    "number": "not met",
@@ -375,9 +375,9 @@
   },
   {
    "id": "vision-zero-zero-serious-injuries-2026",
-   "title": "Vision Zero: zero traffic serious injuries by 2026",
+   "title": "Vision Zero: zero traffic serious (incapacitating) injuries by 2026",
    "domain": "City of Chicago (Vision Zero Chicago)",
-   "headline": "1,588 traffic serious injuries in 2026 so far (data through 2026-11-25). Status: missed.",
+   "headline": "1,588 traffic serious (incapacitating) injuries in 2026 so far (data through 2026-11-25). Status: missed.",
    "number": "missed",
    "note": "promised vs delivered",
    "brief": null,
