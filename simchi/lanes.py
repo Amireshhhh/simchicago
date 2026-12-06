@@ -35,6 +35,8 @@ EXPLORE_DIR = REPORTS / "explore"
 CONFIRM = {
     "simchi.safety.lights": {"window": ("2024-01-01", "2026-10-31"), "datasets": ["v6vf-nfxy", "ijzp-q8t2"],
                              "prereg": "W9 pre-registration"},
+    "simchi.transit.frequent_effect": {"window": ("2025-01-01", "2026-08-31"), "datasets": ["bus_route_daily"],
+                                       "prereg": "W11 pre-registration"},
     "simchi.transit.train_gaps": {"window": ("2026-11-13", "2099-12-31"), "datasets": ["ijzp-q8t2", "train_station_headways"],
                                   "prereg": "W10 pre-registration"},
 }
