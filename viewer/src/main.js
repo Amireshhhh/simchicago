@@ -1,3 +1,4 @@
+import { renderFindings } from './findings.js';
 import * as THREE from 'three';
 import { KINDS, sunPosition, clockLabel, utcMs, utmForward, parseFootprint, REL_METRICS, localToLonLat, stopDistances, patternPosition, offsetAt, bandForHour } from './core.js';
 import { createScene, sunVector } from './scene.js';
@@ -519,6 +520,35 @@ function renderFollow(list) {
   document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => mapApi.unfollow(b.dataset.rm));
 }
 
+// ---- terminal cities: New York and Los Angeles (layers from data/city/<city>/manifest.json)
+let cityApi = {}, cityNow = 'chicago';
+const staleDays = l => l.data_through ? (Date.now() - Date.parse(l.data_through)) / 864e5 : 0;
+const DEFAULT_ON = { boundary: true, areas: true, roads: true, transit: true, crashes: true, crime: true, requests311: false, streetlights: false };
+async function showCity(c) {
+  cityNow = c;
+  document.querySelectorAll('.city-switch [data-city]').forEach(b => b.classList.toggle('on', b.dataset.city === c));
+  const chi = c === 'chicago';
+  $('#mapCanvas').hidden = !chi; $('#chiPanel').hidden = !chi; $('#cityCanvas').hidden = chi; $('#cityPanel').hidden = chi;
+  if (chi) { if (mapApi) mapApi.resize(); return; }
+  await ensureMap();
+  if (!cityApi[c]) {
+    const holder = document.createElement('div'); holder.style.cssText = 'position:absolute;inset:0'; holder.dataset.city = c;
+    $('#cityCanvas').appendChild(holder);
+    try { cityApi[c] = await (await import('./map.js')).createCityMap(holder, c, { theme }); }
+    catch (e) { $('#cityPanel').innerHTML = `<h2>${esc(c)}</h2><p class="fine">City layers not published yet (${esc(e.message)}).</p>`; return; }
+  }
+  $('#cityCanvas').querySelectorAll('[data-city]').forEach(h => { h.style.display = h.dataset.city === c ? 'block' : 'none'; });
+  const api = cityApi[c], m = api.manifest;
+  $('#cityPanel').innerHTML = `<h2>${esc(m.name)}</h2>
+    <p class="fine">Every layer comes from an official source, built ${esc(m.built_utc.slice(0, 10))}. Point data are counts per ~450 m cell over each dataset's own latest 12 months (311: 30 days), so stale data show their real dates. Source portal: <a href="${esc(m.portal)}" target="_blank" rel="noopener">${esc(m.portal.replace('https://', ''))}</a>.</p>
+    ${m.layers.map(l => `<div class="clayer ${l.status === 'ok' ? '' : 'bad'}"><label class="tgl"><input type="checkbox" data-clayer="${esc(l.key)}" ${l.status === 'ok' && DEFAULT_ON[l.key] && staleDays(l) <= 60 ? 'checked' : ''} ${l.status === 'ok' ? '' : 'disabled'}><span></span>${esc(l.title)}</label>
+      <div class="meta">${l.status !== 'ok' ? 'Unavailable at build time: ' + esc((l.reason || '').slice(0, 120)) : [l.period ? `data ${esc(l.period[0])} to ${esc(l.period[1])}` : '', l.rows ? `${Number(l.rows).toLocaleString('en-US')} records` : '', l.routes ? `${l.routes} lines, ${l.stations} stations` : '', l.top_types ? 'top: ' + Object.entries(l.top_types).slice(0, 3).map(([k, v]) => `${esc(k)} ${Number(v).toLocaleString('en-US')}`).join(', ') : '', l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener">source</a>` : ''].filter(Boolean).join(' · ')}${staleDays(l) > 60 ? ` · <b>stale: last data ${esc(l.data_through)}</b>` : ''}</div></div>`).join('')}
+    <p class="fine">Not affiliated with the City of New York, the City of Los Angeles, MTA or LA Metro.</p>`;
+  $('#cityPanel').querySelectorAll('[data-clayer]').forEach(cb => { api.setVisible(cb.dataset.clayer, cb.checked); cb.onchange = () => api.setVisible(cb.dataset.clayer, cb.checked); });
+  api.resize();
+}
+document.querySelectorAll('.city-switch [data-city]').forEach(b => b.onclick = () => showCity(b.dataset.city));
+
 let safetyFc = null;
 async function loadSafety() {
   if (!mapApi) return;
@@ -561,8 +591,9 @@ function applyModeLayers() {
     transit.setPulses(ov);                                   // decorative pulses only on the Overview: Live shows reported positions only
   }
 }
-let dataDone = false;
+let dataDone = false, findingsDone = false;
 function renderMode() {
+  if (mode === 'findings' && !findingsDone) { findingsDone = true; Promise.all([Promise.resolve({ renderFindings }), fetch('data/findings.json').then(r => r.ok ? r.json() : null).catch(() => null)]).then(([m, f]) => m.renderFindings($('#findingsBody'), f)); }
   if (mode === 'data' && !dataDone) { dataDone = true; fetch('data/portal/catalog.json').then(r => r.ok ? r.json() : null).then(c => renderData($('#dataBody'), c)).catch(() => renderData($('#dataBody'), null)); }
   if (mode === 'overview' && !overviewDone && insights) { renderOverview($('#overviewBody'), insights, D); overviewDone = true; wireCards(); }
   if (mode === 'insights' && !insightsDone && insights) { renderInsights($('#insightsBody'), insights); insightsDone = true; }
@@ -572,7 +603,7 @@ function wireCards() {
 }
 const CAM = { overview: [5200, -6500, 30000, 0.95], live: [1800, -3200, 24000, 0.82], simulate: [2500, -2500, 26000, 1.0] };
 function setMode(m) {
-  if (!['overview', 'live', 'map', 'insights', 'simulate', 'data'].includes(m)) m = 'overview';
+  if (!['overview', 'live', 'map', 'findings', 'insights', 'simulate', 'data'].includes(m)) m = 'overview';
   const prev = mode; mode = m;
   document.body.dataset.mode = m;
   document.querySelectorAll('.modes a').forEach(a => a.classList.toggle('on', a.dataset.mode === m));
@@ -648,7 +679,7 @@ function frame(now) {
   }
   controls.update();
   const camDist = camera.position.distanceTo(controls.target);
-  if ((mode === 'insights' || mode === 'data') && ++skip % 6) { requestAnimationFrame(frame); return; }   // the page covers the city: draw rarely
+  if ((mode === 'insights' || mode === 'data' || mode === 'findings') && ++skip % 6) { requestAnimationFrame(frame); return; }   // the page covers the city: draw rarely
   if (mode === 'map') {                       // the 3D renderer is paused; only the residents' positions are computed
     if (mapApi && now - mapLast > 200) {
       mapLast = now;

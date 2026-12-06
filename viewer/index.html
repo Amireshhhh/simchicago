@@ -22,6 +22,7 @@
     <a href="#overview" data-mode="overview"><i class="mi mi-ov"></i>Overview</a>
     <a href="#live" data-mode="live"><i class="mi mi-live"></i>Live</a>
     <a href="#map" data-mode="map"><i class="mi mi-map"></i>Map</a>
+    <a href="#findings" data-mode="findings"><i class="mi mi-ins"></i>Findings</a>
     <a href="#insights" data-mode="insights"><i class="mi mi-ins"></i>Insights</a>
     <a href="#simulate" data-mode="simulate"><i class="mi mi-sim"></i>Simulate</a>
     <a href="#data" data-mode="data"><i class="mi mi-data"></i>Data</a>
@@ -42,7 +43,10 @@
 <!-- MAP (2D, lightweight) -->
 <section id="view-map" class="view mapview" aria-label="Map">
   <div id="mapCanvas"></div>
-  <aside class="map-panel glass" aria-label="Map layers">
+  <div id="cityCanvas" hidden></div>
+  <div class="city-switch glass" role="tablist" aria-label="City"><button data-city="chicago" class="on">Chicago</button><button data-city="nyc">New York</button><button data-city="la">Los Angeles</button></div>
+  <aside id="cityPanel" class="map-panel glass" aria-label="City layers" hidden></aside>
+  <aside id="chiPanel" class="map-panel glass" aria-label="Map layers">
     <h2>Map</h2>
     <p class="fine">Streets and areas: City of Chicago open data. Lighter than the 3D view: the 3D renderer is paused here.</p>
     <div class="mp-group wmb"><h3>Where's my bus?</h3>
@@ -89,6 +93,7 @@
 <section id="view-data" class="view page" aria-label="Data"><div id="dataBody"></div></section>
 
 <!-- INSIGHTS -->
+<section id="view-findings" class="view page" aria-label="Findings"><div id="findingsBody"></div></section>
 <section id="view-insights" class="view page" aria-label="Insights"><div id="insightsBody"></div></section>
 
 <!-- LIVE -->

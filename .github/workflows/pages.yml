@@ -70,6 +70,16 @@ jobs:
       - name: Benches layer (OpenStreetMap via Overpass + CTA shelter list); the map shows none if this fails
         run: python -m simchi.benches --out viewer/dist/data/map || echo "benches build failed"
 
+      - name: New York City and Los Angeles map layers (Socrata portals, GTFS, OpenStreetMap roads); each layer reports its own status
+        run: python -m simchi.cities build all || echo "city layers build failed"
+
+      - name: Findings board (every pre-registered test, measured fact and scheduled test, from reports/)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m simchi.findings --archive-dates || python -m simchi.findings
+          mkdir -p viewer/dist/data && cp reports/findings.json viewer/dist/data/findings.json
+
       - name: Reliability from the polled history (the latest 300 live.yml runs, about a day)
         env:
           GH_TOKEN: ${{ github.token }}

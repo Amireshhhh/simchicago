@@ -328,3 +328,78 @@ export function createMap(el, { theme = 'real', originUtm, toLonLat, onReady } =
     flyTo: (lon, lat, z = 15) => map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), z), speed: 1.4 }), follow, unfollow, flyToVehicle, setRouteFilter, setOnlyFollowed, setSpeed: v => { const now = Date.now(); if (snap && v > 0 && speed > 0) { const pl = snap.poll_times_utc.map(x => Date.parse(x)); const cur = playbackTime(pl[0], pl[pl.length - 1], loadedMs, now, speed).t; loadedMs = now - (cur - pl[0]) / v; } if (v > 0 && speed === 0) loadedMs = now; speed = v; tick(now, true); }, onFollowChange: fn => { onFollow = fn; },
     routes: () => Object.keys(lineColor), setResidents, setBenches, resize: () => map.resize(), drawLabels, originUtm };
 }
+
+
+// ---- New York and Los Angeles (terminal city maps): every layer from data/city/<city>/manifest.json
+const GRID_STYLE = {
+  crashes: { color: '#d6342c', label: 'crashes', cls: { injury: 'with an injury', fatal: 'fatal' } },
+  crime: { color: '#7b3fd1', label: 'crimes', cls: { felony: 'felonies', person: 'against a person' } },
+  requests311: { color: '#e8890b', label: '311 requests', cls: { street_light: 'street-light condition' } },
+  streetlights: { color: '#c9a400', label: 'streetlights', cls: {} },
+};
+
+export async function createCityMap(el, city, { theme = 'real' } = {}) {
+  const base = `data/city/${city}/`;
+  const man = await (await fetch(base + 'manifest.json')).json();
+  const t = THEMES[theme] || THEMES.real;
+  const ok = new Set(man.layers.filter(l => l.status === 'ok').map(l => l.key));
+  const src = k => ok.has(k) ? { type: 'geojson', data: base + k + '.json' } : { type: 'geojson', data: { type: 'FeatureCollection', features: [] } };
+  // point layers: fetched here so each layer is scaled by its own 98th-percentile cell (larger cells are capped) (counts differ by orders of magnitude between layers)
+  const gridData = {}, nmax = {};
+  await Promise.all(Object.keys(GRID_STYLE).filter(k => ok.has(k)).map(async k => {
+    try { gridData[k] = await (await fetch(base + k + '.json')).json(); const v = gridData[k].features.map(f => f.properties.n).sort((x, y) => x - y); nmax[k] = Math.max(1, v[Math.floor(0.98 * (v.length - 1))] || 1); }
+    catch { ok.delete(k); }
+  }));
+  const w = (z0, w0, z1, w1) => ['interpolate', ['exponential', 1.6], ['zoom'], z0, w0, z1, w1];
+  const layers = [
+    { id: 'water', type: 'background', paint: { 'background-color': t.water } },
+    { id: 'land', type: 'fill', source: 'boundary', paint: { 'fill-color': t.land } },
+    { id: 'areas-line', type: 'line', source: 'areas', paint: { 'line-color': t.areaLine, 'line-width': 1, 'line-dasharray': [3, 2] } },
+    { id: 'roads-3', type: 'line', source: 'roads', minzoom: 11, filter: ['==', ['get', 'c'], '3'], paint: { 'line-color': t.s3, 'line-width': w(11, 0.6, 17, 8) } },
+    { id: 'roads-2', type: 'line', source: 'roads', filter: ['==', ['get', 'c'], '2'], paint: { 'line-color': t.s2, 'line-width': w(9, 0.8, 17, 12) } },
+    { id: 'roads-1', type: 'line', source: 'roads', filter: ['==', ['get', 'c'], '1'], paint: { 'line-color': t.s1, 'line-width': w(9, 1.4, 17, 16) } },
+    { id: 'transit-line', type: 'line', source: 'transit', filter: ['==', ['get', 'kind'], 'line'], paint: { 'line-color': ['get', 'color'], 'line-width': w(9, 1.6, 17, 6) } },
+    { id: 'transit-station', type: 'circle', source: 'transit', filter: ['==', ['get', 'kind'], 'station'], minzoom: 10,
+      paint: { 'circle-radius': w(10, 2, 17, 6), 'circle-color': '#ffffff', 'circle-stroke-color': '#222a36', 'circle-stroke-width': 1.2 } },
+  ];
+  for (const [k, s] of Object.entries(GRID_STYLE)) {
+    const share = ['min', 1, ['/', ['get', 'n'], nmax[k] || 1]];
+    // city scale: a density surface weighted by each cell's share of the layer's largest cell
+    layers.push({ id: `heat-${k}`, type: 'heatmap', source: k, maxzoom: 13, layout: { visibility: 'none' },
+      paint: { 'heatmap-weight': share, 'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 9, 1.4, 13, 2.5],
+        'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 9, 5, 13, 40],
+        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(0,0,0,0)', 0.15, s.color + '40', 0.5, s.color + 'a6', 1, s.color],
+        'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0.9, 13, 0] } });
+    // street scale: one circle per ~450 m cell, area proportional to its count (the cell's half-width at the 98th-percentile count)
+    layers.push({ id: `grid-${k}`, type: 'circle', source: k, layout: { visibility: 'none' },
+      paint: { 'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 12, ['max', 1.5, ['*', 7, ['sqrt', share]]], 17, ['max', 3, ['*', 224, ['sqrt', share]]]],
+        'circle-color': s.color, 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0, 12.5, 0.55],
+        'circle-stroke-color': s.color, 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 11.5, 0, 12.5, 0.6] } });
+  }
+  const sources = Object.fromEntries(['boundary', 'areas', 'roads', 'transit', ...Object.keys(GRID_STYLE)].map(k => [k, gridData[k] ? { type: 'geojson', data: gridData[k] } : src(k)]));
+  const map = new maplibregl.Map({ container: el, style: { version: 8, sources, layers }, center: man.center, zoom: man.zoom, attributionControl: false, maxZoom: 17 });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution:
+    `${esc(man.name)} open data (${esc(man.portal)}) · transit: agency GTFS · roads © OpenStreetMap contributors (ODbL) · not affiliated with these agencies` }));
+  const meta = Object.fromEntries(man.layers.map(l => [l.key, l]));
+  const popup = new maplibregl.Popup({ closeButton: false, maxWidth: '300px', className: 'mpop' });
+  for (const [k, s] of Object.entries(GRID_STYLE)) {
+    map.on('click', `grid-${k}`, e => {
+      const p = e.features[0].properties, m = meta[k] || {};
+      const extra = Object.entries(s.cls).filter(([c]) => p[c] !== undefined).map(([c, lab]) => `${Number(p[c]).toLocaleString('en-US')} ${lab}`).join(', ');
+      popup.setLngLat(e.lngLat).setHTML(`<b>${Number(p.n).toLocaleString('en-US')} ${s.label}</b> in this ~450 m cell${extra ? '<br>' + extra : ''}
+        <br><span class="fine">${esc(m.title || k)} · ${m.period ? `${esc(m.period[0])} to ${esc(m.period[1])}` : 'all records'} · source <a href="${esc(m.link || '#')}" target="_blank" rel="noopener">${esc(m.dataset || '')}</a> · counts per grid cell, no individual records</span>`).addTo(map);
+    });
+    map.on('mouseenter', `grid-${k}`, () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', `grid-${k}`, () => { map.getCanvas().style.cursor = ''; });
+  }
+  map.on('click', 'transit-station', e => popup.setLngLat(e.lngLat).setHTML(`<b>${esc(e.features[0].properties.name)}</b><br><span class="fine">Station · ${esc((meta.transit || {}).title || '')}</span>`).addTo(map));
+  map.on('click', 'transit-line', e => popup.setLngLat(e.lngLat).setHTML(`<b>${esc(e.features[0].properties.route)}</b> ${esc(e.features[0].properties.name || '')}<br><span class="fine">${esc((meta.transit || {}).title || '')}</span>`).addTo(map));
+  const groups = { areas: ['areas-line'], roads: ['roads-1', 'roads-2', 'roads-3'], transit: ['transit-line', 'transit-station'], boundary: ['land'],
+    ...Object.fromEntries(Object.keys(GRID_STYLE).map(k => [k, [`heat-${k}`, `grid-${k}`]])) };
+  function setVisible(key, on) {
+    const go = () => (groups[key] || []).forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'));
+    map.loaded() ? go() : map.once('load', go);
+  }
+  return { map, manifest: man, setVisible, resize: () => map.resize() };
+}

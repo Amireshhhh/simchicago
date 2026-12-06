@@ -59,12 +59,16 @@ def _cast(df: pd.DataFrame, columns: list) -> pd.DataFrame:
 
 
 class Portal:
-    def __init__(self, app_token: str | None = None, cache_dir: str | Path | None = None, opener=None, catalog: dict | None = None):
+    def __init__(self, app_token: str | None = None, cache_dir: str | Path | None = None, opener=None, catalog: dict | None = None,
+                 domain: str = "data.cityofchicago.org"):
         self.app_token = app_token if app_token is not None else os.environ.get("SODA_APP_TOKEN")
         self.cache_dir = Path(cache_dir or os.environ.get("SIMCHI_PORTAL_CACHE", Path.home() / ".cache" / "simchi-portal"))
         self._open = opener or urllib.request.urlopen
         self._catalog = catalog
         self.requests = 0
+        self.base = f"https://{domain}"                 # any Socrata portal (data.cityofnewyork.us, data.lacity.org, ...)
+        if domain != "data.cityofchicago.org" and catalog is None:
+            self._catalog = {}                           # the Chicago catalog snapshot types only Chicago datasets
 
     # ------------------------------------------------------------------ metadata
     @property
@@ -106,7 +110,7 @@ class Portal:
         raise PortalError("unreachable")
 
     def _url(self, dataset_id: str, params: dict) -> str:
-        return f"{BASE}/resource/{dataset_id}.csv?{urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})}"
+        return f"{self.base}/resource/{dataset_id}.csv?{urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})}"
 
     def count(self, dataset_id: str, where: str | None = None) -> int:
         raw = self._get(self._url(dataset_id, {"$select": "count(*) as n", "$where": where}))

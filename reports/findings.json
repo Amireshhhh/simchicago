@@ -1,0 +1,369 @@
+{
+ "generated_from": "reports/ (see each entry's sources)",
+ "repo": "https://github.com/Amireshhhh/simchicago",
+ "counts": {
+  "tests": 9,
+  "passed": 4,
+  "failed": 5,
+  "measured": 4,
+  "pending": 2
+ },
+ "tested": [
+  {
+   "id": "W11",
+   "title": "Frequent service raised ridership on the routes that got it",
+   "status": "pass",
+   "domain": "CTA buses",
+   "headline": "Routes that joined CTA's Frequent Network gained +4.9% daily boardings vs routes that did not (about 52,324 more boardings a week on 16 routes).",
+   "number": "+4.9%",
+   "interval": "+1.4% to +8.6%",
+   "design": "stacked difference in differences, 3 joining phases, restated ridership 2025-01..2026-08, clustered by route",
+   "actionable": "Extending 10-minute service to more routes is supported by the observed ridership response; the cost per added rider is the next measurement (added bus-hours per route).",
+   "prereg": "e4c786c",
+   "code": "simchi/transit/frequent_effect.py",
+   "brief": "docs/briefs/frequent-network-ridership.md",
+   "sources": [
+    "reports/transit/frequent_effect.json"
+   ],
+   "chart": {
+    "type": "event",
+    "points": [
+     {
+      "week": -12,
+      "difference": -0.028032181622941077
+     },
+     {
+      "week": -11,
+      "difference": -0.019006183233370617
+     },
+     {
+      "week": -10,
+      "difference": -0.006715339153459156
+     },
+     {
+      "week": -9,
+      "difference": -0.02727290656164434
+     },
+     {
+      "week": -8,
+      "difference": 0.0061072997633775696
+     },
+     {
+      "week": -7,
+      "difference": -0.0019036456013823838
+     },
+     {
+      "week": -6,
+      "difference": -0.013516445804109121
+     },
+     {
+      "week": -5,
+      "difference": -0.014123699359192013
+     },
+     {
+      "week": -4,
+      "difference": 0.06546788094289817
+     },
+     {
+      "week": -3,
+      "difference": 0.005256187525444458
+     },
+     {
+      "week": -2,
+      "difference": 0.011144751076439169
+     },
+     {
+      "week": -1,
+      "difference": 0.017159527141657603
+     },
+     {
+      "week": 0,
+      "difference": 0.07892135529943091
+     },
+     {
+      "week": 1,
+      "difference": 0.11199306334035754
+     },
+     {
+      "week": 2,
+      "difference": 0.036193520735161355
+     },
+     {
+      "week": 3,
+      "difference": 0.051047509549631935
+     },
+     {
+      "week": 4,
+      "difference": 0.1006285455823597
+     },
+     {
+      "week": 5,
+      "difference": 0.06995433390305263
+     },
+     {
+      "week": 6,
+      "difference": 0.06283207367900887
+     },
+     {
+      "week": 7,
+      "difference": 0.05169149409076142
+     },
+     {
+      "week": 8,
+      "difference": 0.06110799156995528
+     },
+     {
+      "week": 9,
+      "difference": 0.055734277140766064
+     },
+     {
+      "week": 10,
+      "difference": 0.05285636853502297
+     },
+     {
+      "week": 11,
+      "difference": 0.03537332414176195
+     }
+    ]
+   }
+  },
+  {
+   "id": "W1-bus",
+   "title": "Ridership model beats scheduled service on held-out bus routes",
+   "status": "pass",
+   "domain": "CTA ridership model",
+   "headline": "Mean absolute log error 0.453 vs 0.473 for scheduled service alone (124 bus routes, trained 2025, tested Jan-Aug 2026).",
+   "number": "0.453 vs 0.473",
+   "interval": "",
+   "design": "5-fold held-out units and period, restated counts only",
+   "actionable": "Use for routes or stations without history; for existing ones their own last year predicts far better (error 0.072).",
+   "prereg": "ea4f406",
+   "code": "simchi/eval/ridership.py",
+   "brief": "docs/briefs/ridership-new-bus-routes.md",
+   "sources": [
+    "reports/ridership_validation.json"
+   ]
+  },
+  {
+   "id": "W1-rail",
+   "title": "Ridership model beats scheduled service on held-out 'L' stations",
+   "status": "pass",
+   "domain": "CTA ridership model",
+   "headline": "Mean absolute log error 0.517 vs 0.522 for scheduled service alone (123 'L' stations, trained 2025, tested Jan-Aug 2026) \u2014 narrow; misses in 2 of 5 synthetic populations.",
+   "number": "0.517 vs 0.522",
+   "interval": "",
+   "design": "5-fold held-out units and period, restated counts only",
+   "actionable": "Use for routes or stations without history; for existing ones their own last year predicts far better (error 0.064).",
+   "prereg": "ea4f406",
+   "code": "simchi/eval/ridership.py",
+   "brief": "docs/briefs/ridership-new-stations.md",
+   "sources": [
+    "reports/ridership_validation.json"
+   ]
+  },
+  {
+   "id": "WS7-crowding",
+   "title": "Next week's crowding can be forecast per route and station",
+   "status": "pass",
+   "domain": "CTA operations",
+   "headline": "One-week-ahead forecast error 0.134 vs 0.157 (bus) and 0.128 vs 0.151 ('L') for 'same day last week', 62,938 forecasts in 2026.",
+   "number": "15% lower error",
+   "interval": "",
+   "design": "median of the last 4 same-type days vs same day last week",
+   "actionable": "A simple, cheap forecast that planners can use weekly.",
+   "prereg": "pre-registered in simchi/ops/crowding.py",
+   "code": "simchi/ops/crowding.py",
+   "brief": "docs/briefs/crowding-forecast.md",
+   "sources": [
+    "reports/ops/crowding.json"
+   ]
+  },
+  {
+   "id": "W4",
+   "title": "Empirical Bayes ranks dangerous intersections and streets better than raw counts",
+   "status": "fail",
+   "domain": "Chicago traffic safety",
+   "headline": "Top 100 sites caught 4.58% of 2025's serious crashes (model) vs 4.64% (raw counts) and 3.66% (2024 alone).",
+   "number": "4.58% vs 4.64%",
+   "interval": "",
+   "design": "NB2 + empirical Bayes on 2018-2024, test 2025, 76,522 sites",
+   "actionable": "Raw counts are as good as the model for picking sites; the bigger lesson is the concentration fact below.",
+   "prereg": "cb367e0",
+   "code": "simchi/safety/crashes.py",
+   "brief": null,
+   "sources": [
+    "reports/safety/crash_ranking.json"
+   ]
+  },
+  {
+   "id": "W4b",
+   "title": "Same test at the corridor level",
+   "status": "fail",
+   "domain": "Chicago traffic safety",
+   "headline": "Top 50 of 10,027 corridors caught 11.51% of 2026's serious crashes (model) vs 11.74% (raw) and 11.67% (2025 alone).",
+   "number": "11.51% vs 11.74%",
+   "interval": "",
+   "design": "same-name street chains split at arterials; rank 2018-2025, test Jan-Oct 2026",
+   "actionable": "Corridors concentrate serious crashes far more than single sites (top 100 corridors: about 21%): treat corridors, not spots.",
+   "prereg": "961b085",
+   "code": "simchi/safety/corridors.py",
+   "brief": null,
+   "sources": [
+    "reports/safety/corridors.json"
+   ]
+  },
+  {
+   "id": "W9",
+   "title": "Street-light outages raise nighttime outdoor crime",
+   "status": "fail",
+   "domain": "Chicago public safety",
+   "headline": "No detectable effect: -0.000046 outdoor crimes per block-night [-0.000312, +0.000220] on 28,281 blocks, 2024-2026.",
+   "number": "no effect",
+   "interval": "rules out increases above 7% of the night mean",
+   "design": "difference in differences, night vs day, during outage vs after repair, block and week fixed effects",
+   "actionable": "Faster light repair is not supported as a crime-reduction measure by this data (outages are resident-reported).",
+   "prereg": "5a28741",
+   "code": "simchi/safety/lights.py",
+   "brief": null,
+   "sources": [
+    "reports/safety/lights.json"
+   ]
+  },
+  {
+   "id": "gravity_holdout",
+   "title": "Commute destinations generalise to every held-out district",
+   "status": "fail",
+   "domain": "simulation model",
+   "headline": "held-out log-likelihood better than the jobs-proportional baseline in 8/9 districts; in-sample correlation of listed top-5 shares 0.919",
+   "number": "",
+   "interval": "",
+   "design": "pre-registered model check",
+   "actionable": "",
+   "prereg": "see docs/EVALUATION.md",
+   "code": "simchi/eval/run_all.py",
+   "brief": null,
+   "sources": [
+    "reports/validation.json"
+   ]
+  },
+  {
+   "id": "holding_simulated",
+   "title": "Bus holding cuts passenger waits (simulated)",
+   "status": "fail",
+   "domain": "simulation model",
+   "headline": "pre-registered simulated test: mean passenger wait +2.58 min [+1.57, +3.59] with holding; after correcting the start-up artifact found later -0.94 [-1.80, -0.09] (not substituted for the pre-registered result)",
+   "number": "",
+   "interval": "",
+   "design": "pre-registered model check",
+   "actionable": "",
+   "prereg": "see docs/EVALUATION.md",
+   "code": "simchi/eval/run_all.py",
+   "brief": null,
+   "sources": [
+    "reports/validation.json"
+   ]
+  }
+ ],
+ "measured": [
+  {
+   "id": "D",
+   "title": "Serious crashes are spread thinly across Chicago's streets",
+   "domain": "Chicago traffic safety",
+   "headline": "The 100 worst of 76,522 street sites hold only 2.9%-5.2% of the next year's serious crashes; even perfect hindsight reaches 11.0%-13.6% (2019-2024).",
+   "number": "13.6% max",
+   "note": "descriptive, not causal",
+   "brief": "docs/briefs/crash-concentration.md",
+   "sources": [
+    "reports/safety/robustness.json",
+    "reports/safety/crash_ranking.json"
+   ],
+   "chart": {
+    "type": "bars",
+    "rows": [
+     {
+      "label": "2019",
+      "value": 0.031791907514450865,
+      "ceiling": 0.10982658959537572
+     },
+     {
+      "label": "2020",
+      "value": 0.029292929292929294,
+      "ceiling": 0.11262626262626263
+     },
+     {
+      "label": "2021",
+      "value": 0.042682926829268296,
+      "ceiling": 0.11866791744840526
+     },
+     {
+      "label": "2022",
+      "value": 0.03898635477582846,
+      "ceiling": 0.11354775828460038
+     },
+     {
+      "label": "2023",
+      "value": 0.04164550533265617,
+      "ceiling": 0.11884205180294566
+     },
+     {
+      "label": "2024",
+      "value": 0.05185621685327048,
+      "ceiling": 0.136122569239835
+     }
+    ]
+   }
+  },
+  {
+   "id": "cta-frequent-network-scheduled",
+   "title": "Frequent Network bus routes provide service every 10 minutes or better between 6 a.m. and 9 p.m. on weekdays a",
+   "domain": "Chicago Transit Authority",
+   "headline": "99.9% of route-hours meet it; exceptions: #54",
+   "number": "not met",
+   "note": "promised vs delivered",
+   "brief": null,
+   "sources": [
+    "reports/commitments/status.json"
+   ]
+  },
+  {
+   "id": "vision-zero-zero-deaths-2026",
+   "title": "Vision Zero is Chicago's commitment to eliminating death and serious injury from traffic crashes by 2026.",
+   "domain": "City of Chicago (Vision Zero Chicago)",
+   "headline": "82 in 2026 (data through 2026-09-27)",
+   "number": "missed",
+   "note": "promised vs delivered",
+   "brief": null,
+   "sources": [
+    "reports/commitments/status.json"
+   ]
+  },
+  {
+   "id": "vision-zero-zero-serious-injuries-2026",
+   "title": "Vision Zero is Chicago's commitment to eliminating death and serious injury from traffic crashes by 2026.",
+   "domain": "City of Chicago (Vision Zero Chicago)",
+   "headline": "1,588 in 2026 (data through 2026-11-25)",
+   "number": "missed",
+   "note": "promised vs delivered",
+   "brief": null,
+   "sources": [
+    "reports/commitments/status.json"
+   ]
+  }
+ ],
+ "pending": [
+  {
+   "id": "W2",
+   "title": "Delivered vs scheduled CTA service (bunching, gaps, Frequent Network delivered)",
+   "earliest": "2027-01-09",
+   "rule": "56 days and 8 dates of each day type, holidays excluded (W2 + amendment 1)",
+   "code": "simchi/transit/archive.py"
+  },
+  {
+   "id": "W3",
+   "title": "Seconds saved per skipped bus stop (replaces the assumed 20 s)",
+   "earliest": "2026-12-14",
+   "rule": "28 days of archive; the weekly job runs on Mondays",
+   "code": "simchi/transit/stop_time.py"
+  }
+ ]
+}

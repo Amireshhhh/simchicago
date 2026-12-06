@@ -117,3 +117,30 @@ route, CTA timestamp, delay flag, trip and pattern ids, passenger-load class for
 `requests.json` as the artifact `vehicles-<run id>`, retained 14 days. The latest snapshot is
 kept in the Actions cache `live-latest-<run id>` (GitHub evicts old caches) so `pages.yml` can
 include it. Nothing from polling is committed to git.
+
+## New York City and Los Angeles map layers (simchi/cities.py)
+
+Built at deploy time by `python -m simchi.cities build all` into `viewer/dist/data/city/<city>/`. Only
+aggregates are published: counts per 0.004° × 0.005° grid cell (about 440 m × 420 m in NYC, 440 m × 460 m in LA), polygons, transit lines and
+stations. No record-level rows are stored or published. Each layer's manifest entry gives its period,
+row count and status; a layer that fails to build is shown as unavailable, with the reason.
+
+| city | layer | source | id / URL |
+|---|---|---|---|
+| NYC | boroughs, NTAs (2020) | NYC Open Data | gthc-hcne, 9nt8-h7nd |
+| NYC | subway lines and stations | MTA GTFS | rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip |
+| NYC | motor vehicle crashes (injury, fatal classes), last 365 days of data | NYPD via NYC Open Data | h9gi-nx95 |
+| NYC | crime complaints (felony class), year-to-date file | NYPD via NYC Open Data | 5uac-w243 |
+| NYC | 311 requests, last 30 days of data | NYC Open Data | erm2-nwe9 |
+| LA | city boundary, council districts (2021) | LA Open Data | brvb-jr45, pxeu-7j74 |
+| LA | Metro rail lines and stations | LA Metro GTFS | gitlab.com/LACMTA/gtfs_rail |
+| LA | crime offenses (crimes against persons class), NIBRS file from 2024 | LAPD via LA Open Data | k7nn-b2ep (LAPD publishes locations rounded to 0.01°, so counts sit on a 0.01° lattice) |
+| LA | traffic collisions | LAPD via LA Open Data | d5tf-ez2w (the file ends in early 2025; the layer shows its own dates) |
+| LA | MyLA311 requests, last 30 days of data | LA Open Data | h73f-gn57 (2025 file; bulk ends March 2025) |
+| LA | streetlights | Bureau of Street Lighting via LA Open Data | twzm-wihy |
+| both | roads | OpenStreetMap (Overpass), © OpenStreetMap contributors, ODbL | overpass-api.de |
+
+"Last N days of data" ends at the robust end of the file: the end of the last month holding at least
+half of the largest monthly count in its final 24 months (`robust_end`), because some files keep a
+trickle of records after the bulk stops. These layers are displayed, not tested; no claim about them
+is made on the Findings board.

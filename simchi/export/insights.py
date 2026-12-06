@@ -136,8 +136,8 @@ def models_block() -> dict:
                                            "persistence": rv[k].get("persistence_reference_male", rv[k]["male_period_only"].get("persistence (own 2024 mean)"))} for k in ("bus", "rail")}
     td = _load(REPORTS / "experiments" / "transit_disruption" / "experiment.json")
     if td:
-        out["transit_disruption"] = [{"scenario": e["scenario"], "rel": e["rel_diff"], "ci_low": e["ci_low"] / e["baseline_mean"],
-                                      "ci_high": e["ci_high"] / e["baseline_mean"]} for e in td["effects"] if e["metric"] == "trips_transit"]
+        out["transit_disruption"] = [{"scenario": e["scenario"], "rel": e["rel_diff"], "ci_low": None if e["ci_low"] is None else e["ci_low"] / e["baseline_mean"],
+                                      "ci_high": None if e["ci_high"] is None else e["ci_high"] / e["baseline_mean"]} for e in td["effects"] if e["metric"] == "trips_transit"]
     return out
 
 
