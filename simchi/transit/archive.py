@@ -508,7 +508,7 @@ def main(argv=None):
             out / f"stats2-{x.date}.csv.gz", index=False, compression={"method": "gzip", "mtime": 0})
         rawdf = pd.concat(raw, ignore_index=True) if raw else pd.DataFrame(columns=["id", "mode", "route", "train_dir", "next_station_id", "poll_utc"])
         station_headways(rawdf, df["poll_utc"].unique() if len(df) else []).to_csv(
-            out / f"train_station_headways-{x.date}.csv.gz", index=False, compression={"method": "gzip", "mtime": 0})
+            out / f"train_station_headways2-{x.date}.csv.gz", index=False, compression={"method": "gzip", "mtime": 0})
         daily_traversals(df).to_csv(out / f"traversals-{x.date}.csv.gz", index=False, compression={"method": "gzip", "mtime": 0})
         print("ARCHIVE", x.date, json.dumps(counts))
     else:

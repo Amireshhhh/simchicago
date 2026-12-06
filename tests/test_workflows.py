@@ -62,7 +62,7 @@ def test_archive_workflow_is_append_only_and_makes_no_cta_requests():
 def test_raw_positions_are_published_only_with_the_owners_switch():
     code = "\n".join(line.split("#")[0] for line in (WF / "archive.yml").read_text().splitlines())
     calls = [line.strip() for line in code.splitlines() if line.strip().startswith(("upload_new", 'if [ "${ARCHIVE_RAW'))]
-    assert any("stats2-" in c and "traversals-" in c and "train_station_headways-" in c and "vehicles-" not in c for c in calls)
+    assert any("stats2-" in c and "traversals-" in c and "train_station_headways2-" in c and "vehicles-" not in c for c in calls)
     raw = [c for c in calls if "vehicles-" in c]
     assert raw and all(c.startswith('if [ "${ARCHIVE_RAW:-off}" = "on" ]') for c in raw)
     # the only direct upload is inside the helper, which skips names that already exist

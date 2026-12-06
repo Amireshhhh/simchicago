@@ -324,8 +324,12 @@ crimes are counted where reported. The exploratory 2018-2023 estimate pointed th
 
 Pre-registered in the docstring of `simchi/transit/train_gaps.py`, committed as 3bd3579 ("W10
 pre-registration"). **Status: insufficient data.** It needs station headways for at least 84
-dates; the first file is for 2026-11-13, so the minimum is reached with the file for 2027-02-04
-and the analysis can first run on 2027-02-11 (crime data lag), if no date is missed.
+dates. **Amendment 1 (2026-12-06):** the first-version station-headway files are unusable (a unit
+error under pandas 3, found when the daily site build failed: arrivals in 1970, headways 1000x too
+small); version 2 is re-derived only for dates still in artifact retention, from 2026-11-23, so
+the minimum is reached with the file for 2027-02-14 and the analysis can first run on 2027-02-21,
+if no date is missed. Nothing from version 1 was used anywhere. The daily site build had failed on
+this from 2026-11-27 or earlier until the fix; the live snapshot kept deploying.
 
 ## Explore / confirm lanes (W8)
 

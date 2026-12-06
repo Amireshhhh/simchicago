@@ -5,7 +5,7 @@ name: Polling archive (append-only)
 # within their 14-day artifact retention) are converted to the ingestion schema and uploaded as
 # release assets of "history-<YYYY>": stats2-<date>.csv.gz (aggregated sufficient statistics, day
 # type and schedule from the GTFS feed in effect; W2 amendment 1), traversals-<date>.csv.gz (derived
-# segment run times) and train_station_headways-<date>.csv.gz (derived; no vehicle ids). stats-<date>
+# segment run times) and train_station_headways2-<date>.csv.gz (derived; no vehicle ids; W2 amendment 2). stats-<date>
 # files from before the amendment are kept and superseded. The raw
 # vehicles-<date>.csv.gz file is uploaded only if the repository variable ARCHIVE_RAW is "on":
 # the repository is public, and publishing raw CTA position history needs the owner's decision
@@ -67,8 +67,9 @@ jobs:
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Polling history $y" --latest=false \
               --notes "Append-only CTA polling archive (W2): daily stats-<date>.csv.gz (aggregated) and traversals-<date>.csv.gz (derived segment run times). Never overwritten. See simchi/transit/archive.py. Data provided by Chicago Transit Authority (CTA Bus Tracker, CTA Train Tracker); not affiliated with or endorsed by CTA." \
               || gh release view "$tag" >/dev/null    # created meanwhile, or a transient error on the first view
-            if gh release view "$tag" --json assets -q '.assets[].name' | grep -qx "stats2-$d.csv.gz"; then
-              echo "stats2-$d.csv.gz exists: kept as is"; continue
+            names=$(gh release view "$tag" --json assets -q '.assets[].name')
+            if grep -qx "stats2-$d.csv.gz" <<< "$names" && grep -qx "train_station_headways2-$d.csv.gz" <<< "$names"; then
+              echo "stats2 and train_station_headways2 for $d exist: kept as is"; continue
             fi
             rm -rf art && mkdir -p art out
             prev=$(date -u -d "$d -1 day" +%Y-%m-%d); next=$(date -u -d "$d +1 day" +%Y-%m-%d)
@@ -89,7 +90,7 @@ jobs:
             if ! ls art/*/history.csv.gz >/dev/null 2>&1; then echo "no run artifacts for $d"; continue; fi
             python -m simchi.transit.archive build --date "$d" --artifacts art --out out --feed gtfs.zip
             if [ "$(zcat "out/vehicles-$d.csv.gz" | wc -l)" -le 1 ]; then echo "no observations on $d"; continue; fi
-            upload_new "$tag" "out/stats2-$d.csv.gz" "out/traversals-$d.csv.gz" "out/train_station_headways-$d.csv.gz"     # append-only
+            upload_new "$tag" "out/stats2-$d.csv.gz" "out/traversals-$d.csv.gz" "out/train_station_headways2-$d.csv.gz"     # append-only (existing names kept)
             if [ "${ARCHIVE_RAW:-off}" = "on" ]; then upload_new "$tag" "out/vehicles-$d.csv.gz"; fi
           done
 

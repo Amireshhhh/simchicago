@@ -85,3 +85,11 @@ def test_station_headways_midpoints_and_continuity():
     assert "id" not in H.columns
     gap_polls = [p for p in polls if p not in ("2026-11-17T14:03:00Z", "2026-11-17T14:04:00Z", "2026-11-17T14:05:00Z")]
     assert not bool(A.station_headways(raw, gap_polls).iloc[0]["continuous"])      # 4-minute hole in the polling
+
+
+def test_epoch_ns_is_independent_of_datetime_resolution():
+    s = pd.Series(["2026-11-17T14:00:00Z", "2026-11-17T14:06:30Z"])
+    ns = A._epoch_ns(s)
+    assert ns[1] - ns[0] == 390 * 10**9
+    us = pd.to_datetime(s, utc=True).astype("datetime64[us, UTC]")
+    assert list(A._epoch_ns(us)) == list(ns)
