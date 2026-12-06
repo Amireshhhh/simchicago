@@ -20,3 +20,11 @@ const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('<script type="
 const page = `<!doctype html>\n<html lang="en">\n<head>${head}<style>${css}</style>\n</head>\n<body>${body}<script type="module">${js}</script>\n</body>\n</html>\n`;
 writeFileSync('dist/standalone.html', page);
 console.log('dist/standalone.html', (page.length / 1024).toFixed(0) + ' KB');
+
+// City Terminal (viewer/terminal): static ES modules, plus the portal catalogs and street centerlines it reads.
+cpSync('terminal', 'dist/terminal', { recursive: true });
+mkdirSync('dist/terminal/data', { recursive: true });
+for (const [src, dst] of [['catalog.json.gz', 'catalog_chi.json.gz'], ['catalog_nyc.json.gz', 'catalog_nyc.json.gz'], ['catalog_la.json.gz', 'catalog_la.json.gz']])
+  if (existsSync(`../data/portal/${src}`)) cpSync(`../data/portal/${src}`, `dist/terminal/data/${dst}`);
+cpSync('../data/map/streets.json.gz', 'dist/terminal/data/streets.json.gz');
+console.log('dist/terminal (City Terminal)');

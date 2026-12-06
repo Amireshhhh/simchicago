@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City Terminal · Chicago · New York · Los Angeles open data</title>
+<meta name="description" content="A terminal for the open-data portals of Chicago, New York City and Los Angeles: search every dataset, filter, plot, map and read automatic findings. Plus measured findings on Chicago's buses and trains.">
+<link rel="stylesheet" href="terminal.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="sq"></span>CITY&nbsp;TERMINAL</div>
+  <nav class="cities" aria-label="City">
+    <button class="city" data-city="chi" aria-pressed="false">CHI <kbd>Alt 1</kbd></button>
+    <button class="city" data-city="nyc" aria-pressed="false">NYC <kbd>Alt 2</kbd></button>
+    <button class="city" data-city="la" aria-pressed="false">LA <kbd>Alt 3</kbd></button>
+    <button class="city findings" data-city="findings" aria-pressed="false">CHI TRANSIT FINDINGS <kbd>Alt 4</kbd></button>
+  </nav>
+  <div class="cmd"><label for="cmd">&gt;</label><input id="cmd" autocomplete="off" spellcheck="false" placeholder="search datasets (crashes, permits, 311), a dataset id (ijzp-q8t2), or CHI / NYC / LA / FIND   ·   press / to focus"></div>
+  <div class="clock" id="clock"></div>
+</header>
+<div class="ticker" aria-hidden="true"><div class="track" id="ticker"></div></div>
+<main id="main">
+  <aside class="side">
+    <h3 id="sideTitle">Catalog</h3>
+    <div>
+      <div class="cats" id="cats"></div>
+      <div class="sortbar">sort <select id="sort"><option value="views">most viewed (30 d)</option><option value="updated">recently updated</option><option value="name">name</option></select>
+        <label><input type="checkbox" id="onlyFresh"> on schedule only</label><span id="count" style="margin-left:auto"></span></div>
+    </div>
+    <div class="list" id="list" role="listbox" aria-label="Datasets"></div>
+  </aside>
+  <section class="view" id="view"></section>
+</main>
+<footer class="status" id="status"><span><span class="k">READY</span></span></footer>
+<script type="module" src="terminal.js"></script>
+</body>
+</html>
