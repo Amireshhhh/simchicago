@@ -329,7 +329,10 @@ error under pandas 3, found when the daily site build failed: arrivals in 1970, 
 small); version 2 is re-derived only for dates still in artifact retention, from 2026-11-23, so
 the minimum is reached with the file for 2027-02-14 and the analysis can first run on 2027-02-21,
 if no date is missed. Nothing from version 1 was used anywhere. The daily site build had failed on
-this from 2026-11-27 or earlier until the fix; the live snapshot kept deploying.
+this from 2026-11-26 05:14 UTC (the first build after the station-headway code) until the
+fix on 2026-12-06, so nothing committed in that period reached the site; the live snapshot kept
+deploying. Local tests had passed under pandas 2.2; CI installs pandas 3. Local checks now use the
+same package versions as CI.
 
 ## Explore / confirm lanes (W8)
 
