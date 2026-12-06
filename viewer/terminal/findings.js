@@ -1,6 +1,7 @@
 // CHI TRANSIT FINDINGS: measured results from the SimChicago polling archive. Every number is read from
 // data/chicago_findings.json (written by analysis/export_findings.py); nothing here is typed in.
 import { lineChart, hbar, columns, mapView, fmt, fmtInt, S, tip } from './charts.js';
+import { fetchJsonMaybeGz } from './soda.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pc = (x, d = 1) => `${(x * 100).toFixed(d)}%`;
@@ -125,7 +126,7 @@ export async function renderFindings(view, F) {
 
   // ---------------- map
   let streets = null;
-  try { const r = await fetch('data/streets.json.gz'); streets = JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); } catch {}
+  try { streets = await fetchJsonMaybeGz('data/streets.json.gz'); } catch {}
   const rows = F.segments.rows;
   const qd = rows.map((r) => r[3]).sort((a, b) => a - b), qk = rows.map((r) => r[4]).sort((a, b) => a - b);
   const rank = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; arr[m] < v ? (lo = m + 1) : (hi = m); } return lo / arr.length; };

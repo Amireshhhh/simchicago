@@ -1,5 +1,5 @@
 // City Terminal: browse, filter, plot, map and auto-analyse any dataset of the Chicago, NYC and LA open-data portals.
-import { CITIES, soql, resourceUrl, loadCatalog, roles, whereClause, and, q, portalPage } from './soda.js';
+import { CITIES, soql, resourceUrl, loadCatalog, fetchJsonMaybeGz, roles, whereClause, and, q, portalPage } from './soda.js';
 import { lineChart, hbar, columns, mapView, fmt, fmtInt, fmtMonth, S, tip } from './charts.js';
 import { renderFindings } from './findings.js';
 
@@ -488,7 +488,7 @@ async function renderMapTab(body) {
     const inBox = pts.filter(([x, y]) => x > b0 - pad && x < b2 + pad && y > b1 - pad && y < b3 + pad);
     const dropped = pts.length - inBox.length; pts = inBox;
     let base = null;
-    if (st.city === 'chi') { try { st.streets ||= JSON.parse(await new Response((await fetch('data/streets.json.gz')).body.pipeThrough(new DecompressionStream('gzip'))).text()); base = { kind: 'lines', paths: st.streets.features.map((f) => f.geometry.coordinates), color: '#1c222b', width: 0.6 }; } catch {} }
+    if (st.city === 'chi') { try { st.streets ||= await fetchJsonMaybeGz('data/streets.json.gz'); base = { kind: 'lines', paths: st.streets.features.map((f) => f.geometry.coordinates), color: '#1c222b', width: 0.6 }; } catch {} }
     mapView($('#mp', body), { bounds: city.bounds, layers: [base, { kind: 'points', pts, color: '#d28e05', r: pts.length > 8000 ? 1.4 : 2.2, alpha: pts.length > 8000 ? 0.45 : 0.8 }].filter(Boolean),
       legendHtml: `<b style="color:var(--text-primary)">${fmtInt(pts.length)}</b> ${dc ? 'most recent' : ''} records<br>scroll to zoom · drag to pan` });
     const L = $('#mpl', body); L.hidden = false;

@@ -21,7 +21,7 @@ export async function soql(domain, id, params, { timeout = 45000 } = {}) {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeout);
     let r;
     try { r = await fetch(url, { signal: ctl.signal }); }
-    catch (e) { throw new Error(e.name === 'AbortError' ? `timed out after ${timeout / 1000}s` : `network error: ${e.message}`); }
+    catch (e) { throw new Error(e.name === 'AbortError' ? `timed out after ${timeout / 1000}s` : `could not reach ${domain} (${e.message}). If this page is a claude.ai preview, outside requests are blocked there: open the GitHub Pages copy to query the portals live.`); }
     finally { clearTimeout(t); }
     const txt = await r.text(); let j;
     try { j = JSON.parse(txt); } catch { throw new Error(`HTTP ${r.status}: ${txt.slice(0, 200)}`); }
@@ -35,14 +35,18 @@ export async function soql(domain, id, params, { timeout = 45000 } = {}) {
 export const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 
 // ------------------------------------------------------------------ catalog
-export async function loadCatalog(city) {
-  const r = await fetch(CITIES[city].catalog);
-  if (!r.ok) throw new Error(`catalog ${r.status}`);
-  let text;
-  if ('DecompressionStream' in window) text = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
-  else throw new Error('this browser cannot read gzip (DecompressionStream missing)');
-  return JSON.parse(text);
+// Reads a .json or .json.gz file whatever the server's headers: gzip bytes are detected by their magic number.
+export async function fetchJsonMaybeGz(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf[0] === 0x1f && buf[1] === 0x8b) {
+    if (!('DecompressionStream' in window)) throw new Error('this browser cannot read gzip (DecompressionStream missing)');
+    return JSON.parse(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  }
+  return JSON.parse(new TextDecoder().decode(buf));
 }
+export const loadCatalog = (city) => fetchJsonMaybeGz(CITIES[city].catalog);
 
 // ------------------------------------------------------------------ column roles
 const DATE_T = new Set(['Calendar date', 'Date', 'Floating Timestamp', 'Fixed Timestamp']);
