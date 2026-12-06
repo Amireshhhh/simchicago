@@ -72,3 +72,19 @@ def test_catalog_uses_each_portals_frequency_field_and_reports(tmp_path):
     assert K.parse_period("Every weekday") == 1 and K.parse_period("every 15 minutes") == 1
     out = K.report(cat, tmp_path / "f.json")
     assert json.loads(out.read_text())["portals"]["nyc"]["declared_daily_overdue"] == 1
+
+
+def test_soda_recent_pages_newest_first_and_drops_future_records(monkeypatch):
+    # 10 records, one future-dated; page size 3; last 3 days before the newest valid record (2026-12-05)
+    dates = ["2027-05-01", "2026-12-05", "2026-12-05", "2026-12-04", "2026-12-03", "2026-12-02", "2026-12-01", "2026-11-30", "2026-11-29", "2026-11-28"]
+    calls = []
+
+    def fake(domain, ds, p):
+        calls.append(p["$offset"])
+        assert "$where" not in p and p["$order"].endswith(", :id")
+        return [{"d": d, "i": i} for i, d in enumerate(dates)][p["$offset"]:p["$offset"] + p["$limit"]]
+    monkeypatch.setattr(C, "soda", fake)
+    df, end = C.soda_recent("x", "y", "d", "d", days=3, page=3, now=pd.Timestamp("2026-12-06"))
+    assert end == pd.Timestamp("2026-12-05")
+    assert sorted(df["d"]) == ["2026-12-03", "2026-12-04", "2026-12-05", "2026-12-05"]     # (end - 3 days, end]
+    assert calls == [0, 3]                                                               # stopped once a page reached end - 3 days

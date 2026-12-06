@@ -34,7 +34,6 @@ OVERPASS = "https://overpass-api.de/api/interpreter"
 CITIES = {
     "nyc": {
         "name": "New York City", "domain": "data.cityofnewyork.us", "center": [-73.95, 40.71], "zoom": 10.2,
-        "osm_area": '["name"="City of New York"]["boundary"="administrative"]["admin_level"="5"]',
         "layers": [
             {"key": "boundary", "title": "Boroughs", "kind": "polygons", "dataset": "gthc-hcne", "geom": "the_geom", "label": "boroname"},
             {"key": "areas", "title": "Neighborhood Tabulation Areas (2020)", "kind": "polygons", "dataset": "9nt8-h7nd", "geom": "the_geom", "label": "ntaname"},
@@ -52,7 +51,6 @@ CITIES = {
     },
     "la": {
         "name": "Los Angeles", "domain": "data.lacity.org", "center": [-118.38, 34.03], "zoom": 9.6,
-        "osm_area": '["name"="Los Angeles"]["boundary"="administrative"]["admin_level"="8"]',
         "layers": [
             {"key": "boundary", "title": "City boundary", "kind": "polygons", "dataset": "brvb-jr45", "geom": "the_geom", "label": "city"},
             {"key": "areas", "title": "Council districts (2021)", "kind": "polygons", "dataset": "pxeu-7j74", "geom": "polygon", "label": "name"},
@@ -101,6 +99,30 @@ def soda_all(domain: str, dataset: str, select: str, where: str | None, page: in
         if len(part) < page:
             break
     return pd.DataFrame(rows)
+
+
+def soda_recent(domain: str, dataset: str, select: str, date_col: str, days: int, page: int = 50000, max_rows: int = 1_500_000,
+                now: pd.Timestamp | None = None) -> tuple[pd.DataFrame, pd.Timestamp]:
+    """The last `days` days of records without any $where clause: pages newest first (ties broken by
+    :id, so no row is skipped or repeated), drops future-dated records, stops past end - days.
+    Used when a portal's filter queries fail (NYC returned 503 for every $where on 2026-12-06)."""
+    now = now or pd.Timestamp.now(tz="UTC").tz_localize(None)
+    rows, off, end = [], 0, None
+    while off < max_rows:
+        part = soda(domain, dataset, {"$select": select, "$limit": page, "$offset": off, "$order": f"{date_col} DESC, :id"})
+        rows += part
+        off += len(part)
+        t = pd.to_datetime(pd.Series([r.get(date_col) for r in part]), errors="coerce")
+        ok = t[t <= now]
+        if end is None and len(ok):
+            end = ok.max()
+        if len(part) < page or (end is not None and t.min() <= end - pd.Timedelta(days=days)):
+            break
+    df = pd.DataFrame(rows)
+    if end is None or not len(df):
+        raise RuntimeError("no dated records")
+    t = pd.to_datetime(df[date_col], errors="coerce")
+    return df[(t > end - pd.Timedelta(days=days)) & (t <= end)].reset_index(drop=True), end
 
 
 # ----------------------------------------------------------------------------- layer builders
@@ -153,29 +175,35 @@ def robust_end(mx: pd.Timestamp, monthly: list) -> pd.Timestamp:
 
 def build_grid(city: dict, L: dict) -> tuple[dict, dict]:
     dom, ds, dc = city["domain"], L["dataset"], L["date"]
-    w0 = f"{dc} <= '{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%S}'"          # some files hold dates in the future (data errors)
-    if L.get("date_min"):
-        w0 += f" AND {dc} >= '{L['date_min']}T00:00:00'"
-    mx = pd.Timestamp(soda(dom, ds, {"$select": f"max({dc}) as mx", "$where": w0})[0]["mx"])
-    # robust end: the end of the last calendar month whose count is at least half the largest monthly
-    # count over the file's last 24 months (some files keep a trickle of records after the bulk stops:
-    # LA's 2025 MyLA311 file has ~117,000 requests in March 2025, ~14,000 in April, then mostly graffiti)
-    monthly = soda(dom, ds, {"$select": f"date_trunc_ym({dc}) as m, count(*) as n",
-                             "$where": f"{w0} AND {dc} > '{mx - pd.Timedelta(days=730):%Y-%m-%dT%H:%M:%S}'", "$group": "m", "$limit": 100})
-    end = robust_end(mx, monthly)
-    start = end - pd.Timedelta(days=L.get("days", 365))
-    where = f"{dc} > '{start:%Y-%m-%dT%H:%M:%S}' AND {dc} <= '{end:%Y-%m-%dT%H:%M:%S}'"
+    cols = ([L["latlon_field"]] if L.get("latlon_field") else [L["lat"], L["lon"]]) + L["fields"] + ([dc] if dc not in L["fields"] else [])
+    method = "filtered"
+    try:
+        w0 = f"{dc} <= '{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%S}'"          # some files hold dates in the future (data errors)
+        if L.get("date_min"):
+            w0 += f" AND {dc} >= '{L['date_min']}T00:00:00'"
+        mx = pd.Timestamp(soda(dom, ds, {"$select": f"max({dc}) as mx", "$where": w0})[0]["mx"])
+        # robust end: the end of the last calendar month whose count is at least half the largest monthly
+        # count over the file's last 24 months (some files keep a trickle of records after the bulk stops:
+        # LA's 2025 MyLA311 file has ~117,000 requests in March 2025, ~14,000 in April, then mostly graffiti)
+        monthly = soda(dom, ds, {"$select": f"date_trunc_ym({dc}) as m, count(*) as n",
+                                 "$where": f"{w0} AND {dc} > '{mx - pd.Timedelta(days=730):%Y-%m-%dT%H:%M:%S}'", "$group": "m", "$limit": 100})
+        end = robust_end(mx, monthly)
+        start = end - pd.Timedelta(days=L.get("days", 365))
+        df = soda_all(dom, ds, ", ".join(cols), f"{dc} > '{start:%Y-%m-%dT%H:%M:%S}' AND {dc} <= '{end:%Y-%m-%dT%H:%M:%S}'")
+    except RuntimeError:
+        # the portal's filter queries fail: newest-first paging (no robust end; the period is the file's latest days)
+        method = "newest-first paging (the portal's filter queries failed at build time)"
+        df, end = soda_recent(dom, ds, ", ".join(cols), dc, L.get("days", 365))
+        start = end - pd.Timedelta(days=L.get("days", 365))
     if L.get("latlon_field"):
-        df = soda_all(dom, ds, ", ".join([L["latlon_field"]] + L["fields"]), where)
         loc = df[L["latlon_field"]].map(lambda v: v if isinstance(v, dict) else {})
         df["lat"], df["lon"] = loc.map(lambda v: v.get("latitude")), loc.map(lambda v: v.get("longitude"))
         lat, lon = "lat", "lon"
     else:
         lat, lon = L["lat"], L["lon"]
-        df = soda_all(dom, ds, ", ".join([lat, lon] + L["fields"]), where)
     fc, used = grid(df, lat, lon, L["classes"])
     meta = {"data_through": str(end.date()), "period": [str(start.date()), str(end.date())], "rows": int(len(df)), "rows_located": used,
-            "classes": {k: int(sum(f["properties"][k] for f in fc["features"])) for k in L["classes"]}}
+            "classes": {k: int(sum(f["properties"][k] for f in fc["features"])) for k in L["classes"]}, "method": method}
     if L.get("top_field") and len(df):
         meta["top_types"] = df[L["top_field"]].value_counts().head(8).to_dict()
     return fc, meta
@@ -217,18 +245,28 @@ def build_gtfs(city: dict, L: dict) -> tuple[dict, dict]:
                                                               "stations": int(sum(f["properties"]["kind"] == "station" for f in feats))}
 
 
-def build_roads(city: dict) -> tuple[dict, dict]:
-    q = (f'[out:json][timeout:240];area{city["osm_area"]}->.a;'
-         'way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"](area.a);out geom;')
+def build_roads(city: dict, boundary: dict) -> tuple[dict, dict]:
+    """Major OSM roads in the bounding box of the city's official boundary layer, kept if they touch it."""
+    from shapely.geometry import LineString, shape
+    from shapely.ops import unary_union
+    from shapely.prepared import prep
+    area = unary_union([shape(f["geometry"]) for f in boundary["features"]])
+    w, so, e, n = area.bounds
+    q = (f'[out:json][timeout:240];way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"]({so:.4f},{w:.4f},{n:.4f},{e:.4f});out geom;')
     d = json.loads(_get(OVERPASS + "?" + urllib.parse.urlencode({"data": q}), tries=3, timeout=300))
     cls = {"motorway": "1", "trunk": "1", "primary": "2", "secondary": "2", "tertiary": "3"}
-    feats = []
-    for e in d.get("elements", []):
-        g = e.get("geometry")
+    inside, feats = prep(area), []
+    for el in d.get("elements", []):
+        g = el.get("geometry")
         if not g or len(g) < 2:
             continue
-        feats.append({"type": "Feature", "properties": {"c": cls.get(e["tags"].get("highway"), "3"), "n": e["tags"].get("name", "")},
-                      "geometry": {"type": "LineString", "coordinates": [[round(p["lon"], 5), round(p["lat"], 5)] for p in g]}})
+        xy = [[round(p["lon"], 5), round(p["lat"], 5)] for p in g]
+        if not inside.intersects(LineString(xy)):
+            continue
+        feats.append({"type": "Feature", "properties": {"c": cls.get(el["tags"].get("highway"), "3"), "n": el["tags"].get("name", "")},
+                      "geometry": {"type": "LineString", "coordinates": xy}})
+    if not feats:
+        raise RuntimeError("Overpass returned no roads inside the boundary")
     return {"type": "FeatureCollection", "features": feats}, {"ways": len(feats), "osm_base": d.get("osm3s", {}).get("timestamp_osm_base")}
 
 
@@ -248,7 +286,7 @@ def build(key: str, out: Path) -> dict:
         if L.get("url"):
             entry["link"] = L["url"]
         try:
-            fc, meta = build_roads(city) if L["kind"] == "roads" else BUILDERS[L["kind"]](city, L)
+            fc, meta = build_roads(city, json.loads((out / "boundary.json").read_text())) if L["kind"] == "roads" else BUILDERS[L["kind"]](city, L)
             (out / f"{L['key']}.json").write_text(json.dumps(fc, separators=(",", ":")))
             entry.update(meta, status="ok", features=len(fc["features"]))
         except Exception as e:   # noqa: BLE001

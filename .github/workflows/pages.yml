@@ -84,16 +84,33 @@ jobs:
           python -m simchi.findings --archive-dates || python -m simchi.findings
           mkdir -p viewer/dist/data && cp reports/findings.json viewer/dist/data/findings.json
 
+      - name: Restore the polled-history downloads of earlier deploys (saves about 600 API calls per deploy)
+        uses: actions/cache/restore@v6
+        with:
+          path: hist
+          key: hist-${{ github.run_id }}
+          restore-keys: hist-
+
       - name: Reliability from the polled history (the latest 300 live.yml runs, about a day)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p hist
-          for id in $(gh run list -R "$GITHUB_REPOSITORY" -w live.yml -s success -L 300 --json databaseId -q '.[].databaseId'); do
-            gh run download "$id" -R "$GITHUB_REPOSITORY" -n "vehicles-$id" -D "hist/vehicles-$id" || echo "no artifact for run $id"
+          ids=$(gh run list -R "$GITHUB_REPOSITORY" -w live.yml -s success -L 300 --json databaseId -q '.[].databaseId')
+          for d in hist/vehicles-*; do [ -e "$d" ] || continue; echo "$ids" | grep -qx "${d#hist/vehicles-}" || rm -rf "$d"; done   # keep the window at the latest 300 runs
+          for id in $ids; do
+            [ -d "hist/vehicles-$id" ] && continue                                    # downloaded by an earlier deploy (cache): no API call
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -n "vehicles-$id" -D "hist/vehicles-$id" || { rm -rf "hist/vehicles-$id"; echo "no artifact for run $id"; }
           done
           python -m simchi.transit.reliability hist --out reliability-report --viewer viewer/dist/data/reliability.json
           cp reliability-report/summary.json viewer/dist/data/reliability_summary.json
+
+      - name: Save the polled-history downloads for the next deploy
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: hist
+          key: hist-${{ github.run_id }}
 
       - name: Cache the built site for live.yml (without any live snapshot)
         uses: actions/cache/save@v6
