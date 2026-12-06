@@ -35,6 +35,7 @@ criteria and now pass (numbers below).
 | Crash ranking (W4: empirical Bayes on 2018-2024, test 2025; pre-registered cb367e0) | top 100 sites hold 4.58% of 2025 serious crashes (70 of 1,530) vs 4.64% (71) raw 2018-2024 counts and 3.66% (56) 2024 counts | beat both | **fail** |
 | Corridor crash ranking (W4b: rank 2018-2025, test 2026-01..10; pre-registered 961b085) | top 50 of 10,027 corridors hold 11.51% (150 of 1,303) of test-period serious crashes by empirical Bayes vs 11.74% (153) raw and 11.67% (152) 2025 alone | beat both at top 50 | **fail** |
 | Street-light outages and night outdoor crime (W9: 2024-01..2026-10, confirm lane; pre-registered 5a28741) | night x outage -0.000046 [-0.000312, 0.000220] outdoor crimes per block-day band, 28,281 blocks | > 0 with interval excluding 0 | **fail** |
+| Frequent Network effect on bus ridership (W11: stacked DiD, restated counts 2025-01..2026-08; pre-registered e4c786c) | +4.9% daily boardings [+1.4%, +8.6%], 16 joining routes vs 109 others | > 0 with interval excluding 0 | **pass** |
 | Anomaly detectors (simulated feed, constructed labels) | precision / recall: jump 1.00 / 0.96, stuck 1.00 / 0.79, off route 0.98 / 0.78, outage 0.75 / 1.00 | none (reported) | info |
 | Engine invariants (3-day run, 5,832 agent-days; 2-day CRN and repeat runs) | every day plan partitions [0, 1440]; safety stays in [0, 1]; no behavioural response ≡ no incidents; runs are deterministic | all hold | **pass** |
 
@@ -287,6 +288,28 @@ the ceiling no ranking can beat).
   ranks short segments with one crash first.
 - 2019-2024 were W4's training years, so these are not unseen periods; volume counts (from
   2020-10) postdate the early training years.
+
+## Frequent Network effect on bus ridership (W11)
+
+`python -m simchi.transit.frequent_effect` (→ `reports/transit/frequent_effect.json`); design in the
+docstring of `simchi/transit/frequent_effect.py`, committed as e4c786c before any statistic by
+Frequent Network status or timing was computed (the ridership mirror had been read for W1, the
+crowding forecasts and charts). Brief: `docs/briefs/frequent-network-ridership.md`.
+
+| | Routes | Effect on daily boardings | 95% interval |
+|---|---|---|---|
+| **Pooled (criterion)** | 16 joining, 125 in all | **+4.9%** | **+1.4% to +8.6%** |
+| Phase A (joined 2025-03-23) | 8 | +3.5% | -1.1% to +8.4% |
+| Phase C (joined 2025-08-17) | 4 | +4.5% | -5.0% to +15.0% |
+| Phase D (joined 2025-12-21) | 4 | +8.1% | +5.3% to +10.9% |
+
+**Pass.** Routes that joined the Frequent Network gained about 4.9% boardings relative to
+routes that did not, about 52,324 boardings a week on the 16 routes (implied
+from each phase's estimate and its pre-period ridership). Pre-trend check (descriptive): the weekly
+treated-minus-control gap averaged -0.0005 log points over the 12 weeks before joining and
++0.0640 after. Limits: the estimate covers the whole change (more service, and for #53
+an extension the same day); the added bus-hours per route are not measured, so riders per added
+bus-hour cannot be computed yet; routes were chosen by CTA, not at random.
 
 ## Street-light outages and nighttime crime (W9)
 
