@@ -102,6 +102,17 @@ TRAIN STATION HEADWAYS (derived data product for W10; not a test)
   continuous = no gap over 150 s between system polls from the previous arrival to this one (else
   an arrival may have been missed and the headway is an upper bound). No vehicle ids.
 
+AMENDMENT 2, 2026-12-06: STATION HEADWAYS VERSION 2 (committed as "W2 amendment 2 / W10 amendment 1"
+before any W10 result existed)
+  The first train_station_headways-<D> files are unusable: the CI machine's pandas 3 stores times in
+  microseconds and the code read them as nanoseconds, so arrival times fall in January 1970,
+  headways are 1000 times too small and the 150 s continuity check never applied (found 2026-12-06
+  when the daily site build failed on tests/test_calendar.py under pandas 3). They are kept
+  (append-only) and superseded. The same definition, computed with resolution-independent epoch
+  nanoseconds, is written as train_station_headways2-<D>, re-derived for every date whose run
+  artifacts are still within retention; earlier dates cannot be recovered and have no station
+  headways. stats2 and traversals do not depend on this conversion (checked on 2026-12-03's files).
+
 RIDER FEEDBACK (schema and comparison; no pass criterion, nothing is tuned to it)
   Schema: route, stop_id (CTA GTFS stop id), timestamp_utc, observed_wait_min, source.
   Each record is matched to its stop's route-direction (the GTFS patterns serving the stop on that
@@ -279,6 +290,13 @@ def _date_sched_lookup(schedules: dict, sched) -> dict:
     return out
 
 
+def _epoch_ns(values) -> np.ndarray:
+    """Nanoseconds since 1970-01-01 UTC, independent of the datetime resolution pandas chose
+    (pandas 3 parses to microseconds; casting such a column to int64 gives microseconds)."""
+    t = pd.to_datetime(pd.Series(values), utc=True)
+    return ((t - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(1, "ns")).to_numpy(np.int64)
+
+
 def station_headways(raw: pd.DataFrame, poll_times_utc) -> pd.DataFrame:
     """Train arrivals at stations from Train Tracker rows (live history: id, route, train_dir,
     next_station_id, poll_utc) and headways per station, line and direction (W2 amendment 1,
@@ -287,7 +305,7 @@ def station_headways(raw: pd.DataFrame, poll_times_utc) -> pd.DataFrame:
     t = raw[(raw["mode"].astype(str) == "train") & raw["next_station_id"].notna()].copy()
     if t.empty:
         return pd.DataFrame(columns=cols)
-    t["ns"] = pd.to_datetime(t["poll_utc"], utc=True).astype("int64")          # nanoseconds since the epoch
+    t["ns"] = _epoch_ns(t["poll_utc"])                                          # nanoseconds since the epoch
     t["next_station_id"] = t["next_station_id"].astype(str).str.replace(r"\.0$", "", regex=True)
     t = t.sort_values(["id", "ns"])
     arr = []
@@ -300,7 +318,7 @@ def station_headways(raw: pd.DataFrame, poll_times_utc) -> pd.DataFrame:
     if not arr:
         return pd.DataFrame(columns=cols)
     a = pd.DataFrame(arr, columns=["station_id", "line", "direction", "arrival"]).sort_values(["station_id", "line", "direction", "arrival"])
-    polls = np.sort(pd.to_datetime(pd.Series(list(poll_times_utc)), utc=True).astype("int64").unique())
+    polls = np.sort(np.unique(_epoch_ns(pd.Series(list(poll_times_utc)))))
     pgap = np.diff(polls) / 1e9 if len(polls) > 1 else np.array([])
     rows = []
     for (st, line, dr), g in a.groupby(["station_id", "line", "direction"]):

@@ -36,6 +36,13 @@ MINIMUM DATA
   the analysis can first run on 2027-02-11. Each missing date moves both by a day. Until then the
   report states "insufficient data".
 
+AMENDMENT 1, 2026-12-06 (committed as "W2 amendment 2 / W10 amendment 1", before any W10 result)
+  Exposure comes from train_station_headways2-<date> files (W2 amendment 2): the first-version files
+  are unusable (unit error under pandas 3) and are not read. The first valid date is the earliest
+  date whose run artifacts were still in retention when version 2 was built (2026-11-23 if the
+  archive run of 2026-12-06 rebuilds it), so with no missing date the 84-date minimum is reached with
+  the file for 2027-02-14 and the analysis can first run on 2027-02-21. Design and pass rule unchanged.
+
 LIMITS stated in advance
   Reported crime partly reflects police presence: officers deployed at stations, or more reports
   where staff and cameras are, change the count independently of crime. Long gaps may coincide with
