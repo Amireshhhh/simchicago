@@ -54,7 +54,7 @@ def build_layer(city: str, layer: str, sha: str, request=None, pins: dict | None
     ds, key, label = LAYERS[(city, layer)]
     dom = soda.DOMAINS[city]
     url = f"https://{dom}/resource/{ds}.geojson?$limit=5000"
-    body = (request or soda._request)(url)
+    body = soda.get(url, request)
     h = hashlib.sha256(body).hexdigest()
     pins = manifest() if pins is None else pins
     pin = pins.get(f"{city}/{layer}")

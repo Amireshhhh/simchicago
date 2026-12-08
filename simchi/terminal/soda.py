@@ -112,23 +112,27 @@ def _request(url: str, timeout: float = 120) -> bytes:
         return r.read()
 
 
+def get(url: str, request=None, retries: int = 3) -> bytes:
+    """One GET with the same retry rule as fetch (network errors, HTTP 429 and 5xx; backoff 1, 2, 4 s)."""
+    request = request or _request
+    for k in range(retries + 1):
+        try:
+            return request(url)
+        except Exception as e:
+            code = getattr(e, "code", None)
+            if k == retries or (code is not None and code < 500 and code != 429):
+                raise
+            time.sleep(2 ** k)
+
+
 def now_utc() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def fetch(domain: str, dataset: str, params: dict, request=None, retries: int = 3) -> dict:
     """{'rows': [...], 'url', 'fetched_utc', 'sha256'}; retries with backoff on network errors and HTTP 429/5xx."""
-    request = request or _request
     url = query_url(domain, dataset, params)
-    for k in range(retries + 1):
-        try:
-            body = request(url)
-            break
-        except Exception as e:
-            code = getattr(e, "code", None)
-            if k == retries or (code is not None and code < 500 and code != 429):
-                raise
-            time.sleep(2 ** k)
+    body = get(url, request, retries)
     return {"rows": json.loads(body), "url": url, "fetched_utc": now_utc(), "sha256": hashlib.sha256(body).hexdigest()}
 
 

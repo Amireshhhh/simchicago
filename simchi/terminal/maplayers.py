@@ -99,13 +99,24 @@ def hex_counts(table: pa.Table, res_list=H3_RES) -> dict:
     return out
 
 
-def area_table(ctx: Ctx, city: str, kind: str, months: int = 24, name_to_code: dict | None = None):
+def area_table(ctx: Ctx, city: str, kind: str, months: int = 24, name_to_code: dict | None = None, window: int = 3):
+    """Counts by type, area and month, queried in windows of `window` months (one grouped query over two years
+    times out on the largest portals)."""
     ds, typ, area, dt, layer = AREAS[(city, kind)]
     end = last_complete_month(ctx.today)
-    start = month_range(end, months)[0]
-    w = f"{dt} >= '{start}-01T00:00:00' AND {dt} < '{month_add(end, 1)}-01T00:00:00'"
-    rows, rec = ctx.query(city, ds, {"$select": f"{typ} AS t, {area} AS a, date_trunc_ym({dt}) AS m, count(*) AS n", "$where": w,
-                                     "$group": "t, a, m", "$order": "t, a, m"}, [typ, area, dt], paged=True)
+    mlist = month_range(end, months)
+    rows, recs = [], []
+    for i in range(0, len(mlist), window):
+        a, b = mlist[i], month_add(mlist[min(i + window, len(mlist)) - 1], 1)
+        w = f"{dt} >= '{a}-01T00:00:00' AND {dt} < '{b}-01T00:00:00'"
+        r, rec = ctx.query(city, ds, {"$select": f"{typ} AS t, {area} AS a, date_trunc_ym({dt}) AS m, count(*) AS n", "$where": w,
+                                      "$group": "t, a, m", "$order": "t, a, m"}, [typ, area, dt], paged=True)
+        rows += r
+        recs.append(rec)
+    rec = dict(recs[0])
+    if len(recs) > 1:
+        rec["query"] = f"{recs[0]['query']} (and {len(recs) - 1} more windows of {window} months; sha256 over all responses)"
+        rec["sha256"] = hashlib.sha256("".join(x["sha256"] for x in recs).encode()).hexdigest()
     T, A, M, N = [], [], [], []
     unmatched = 0
     for r in rows:
@@ -118,7 +129,8 @@ def area_table(ctx: Ctx, city: str, kind: str, months: int = 24, name_to_code: d
         M.append(r["m"][:7])
         N.append(int(float(r["n"])))
     table = pa.table({"type": T, "area": A, "month": M, "n": pa.array(N, pa.int32())})
-    meta = {"layer": kind, "city": city, "geography": layer, "months": month_range(end, months), "rows": len(N), "unmatched": unmatched,
+    start = mlist[0]
+    meta = {"layer": kind, "city": city, "geography": layer, "months": mlist, "rows": len(N), "unmatched": unmatched,
             "badge": "Measured", "receipt": rec, "source": src(ctx, city, ds),
             "title": f"{kind} by {layer.replace('_', ' ')} and month, {start} to {end}" + (f"; {unmatched:,} without a usable area left out" if unmatched else "")}
     return table, meta

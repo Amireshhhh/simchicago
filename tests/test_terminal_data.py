@@ -327,3 +327,35 @@ def test_points_binary_and_area_json(tmp_path):
     j = maplayers.area_json(at)
     assert j["types"] == ["a", "b"] and j["areas"] == ["1", "2"] and j["months"] == ["2025-01", "2025-02"]
     assert sorted(j["rows"]) == [[0, 0, 0, 7], [1, 1, 0, 5], [1, 1, 1, 9]]
+
+
+def test_area_table_queries_in_windows_and_combines_receipts():
+    seen = []
+
+    def h(c, d, p):
+        seen.append(p["$where"])
+        lo = p["$where"].split("'")[1][:7]
+        return [{"t": "Rodent", "a": "27", "m": f"{lo}-01T00:00:00.000", "n": "2"}, {"t": "Rodent", "a": None, "m": f"{lo}-01T00:00:00.000", "n": "5"}]
+    t, meta = maplayers.area_table(FakeCtx(h), "chi", "311", months=24, window=3)
+    assert len(seen) == 8                                    # 24 months in windows of 3
+    # TODAY 2026-12-08: last complete month 2026-11, 24 months from 2024-12; first window 2024-12..2025-02
+    assert seen[0].startswith("created_date >= '2024-12-01T00:00:00'") and "< '2025-03-01T00:00:00'" in seen[0]
+    assert "< '2026-12-01T00:00:00'" in seen[-1]
+    assert t.num_rows == 8 and sum(t.column("n").to_pylist()) == 16 and meta["unmatched"] == 40
+    assert "7 more windows" in meta["receipt"]["query"]
+
+
+def test_boundary_fetch_retries_on_503(monkeypatch):
+    import urllib.error
+    monkeypatch.setattr(soda.time, "sleep", lambda s: None)
+    body = json.dumps({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"ward": "1"},
+                       "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}}]}).encode()
+    calls = []
+
+    def req(u):
+        calls.append(u)
+        if len(calls) < 3:
+            raise urllib.error.HTTPError(u, 503, "Service Unavailable", {}, None)
+        return body
+    g = geo.build_layer("chi", "ward", "abc", request=req, pins={})
+    assert len(calls) == 3 and g["features"] == 1
