@@ -75,3 +75,29 @@ def test_archive_never_uploads_a_partial_day_and_throttles():
     i_skip = text.index('if [ "$incomplete" -eq 1 ]; then echo "SKIPPED')
     i_upload = text.index('upload_new "$tag"')
     assert i_skip < i_upload and "incomplete=1" in text and "gh api rate_limit" in text
+
+
+def _size_check_script():
+    import yaml
+    wf = yaml.safe_load((WF / "terminal-data.yml").read_text())
+    return next(s["run"] for s in wf["jobs"]["build"]["steps"] if s.get("name", "").startswith("Size check"))
+
+
+def test_size_check_ignores_the_clone_git_store_but_catches_big_data(tmp_path):
+    import os
+    import subprocess
+    script = _size_check_script()
+    env = {**os.environ, "MAX_FILE_MB": "95", "RUNNER_TEMP": str(tmp_path / "rt")}
+    (tmp_path / "rt" / "out" / "terminal").mkdir(parents=True)
+    (tmp_path / "pub" / "basemap" / "20261207").mkdir(parents=True)
+    pack = tmp_path / "pub" / ".git" / "objects" / "pack" / "pack-x.pack"
+    pack.parent.mkdir(parents=True)
+    with open(pack, "wb") as f:   # sparse 100 MB file: what the terminal-data clone held on 2026-12-08
+        f.truncate(100 * 2**20)
+    ok = subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    big = tmp_path / "pub" / "basemap" / "20261207" / "chi.pmtiles"
+    with open(big, "wb") as f:
+        f.truncate(100 * 2**20)
+    bad = subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert bad.returncode == 1 and "chi.pmtiles" in bad.stdout and "pack-x.pack" not in bad.stdout

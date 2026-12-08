@@ -354,8 +354,11 @@ the minimum is reached with the file for 2027-02-14 and the analysis can first r
 if no date is missed. Nothing from version 1 was used anywhere. The daily site build had failed on
 this from 2026-11-26 05:14 UTC (the first build after the station-headway code) until the
 fix on 2026-12-06, so nothing committed in that period reached the site; the live snapshot kept
-deploying. Local tests had passed under pandas 2.2; CI installs pandas 3. Local checks now use the
-same package versions as CI.
+deploying. Local tests had passed under pandas 2.2; CI installs pandas 3. Until 2026-12-08 the
+dependencies had only lower bounds, so local and CI versions could still differ; since then both install the
+same hash-checked versions from `requirements.lock` (`scripts/install.sh` locally, `pages.yml` in CI;
+`tests/test_lockfile.py`). The collection workflows `live.yml` and `archive.yml` still install with
+`pip install -e .` because they must keep running unchanged until the owner moves hosting.
 
 ## Explore / confirm lanes (W8)
 
@@ -363,6 +366,20 @@ same package versions as CI.
 logs every read to `reports/lanes/reads.jsonl`; `tests/test_lanes.py` fails if an explore read
 overlapped a confirm module's test window before that module's pre-registration commit.
 Exploratory outputs (`reports/explore/`) are labelled and never public or briefed.
+
+**Breach and quarantine (2026-12-08).** The unmerged branch `claude/city-terminal-findings` computed and
+published CTA findings (bus slowdown, excess wait, crashes along bus segments, 'L' waits, reliability against
+ridership) from polling-archive dates 2026-11-13 onward. Those dates are the ones the pre-registered tests W2,
+W3 (segment traversals) and W10 will use, and no check had been committed before the data were read, so the
+analysis broke the W8 rule; some figures were also typed into the export by hand. The code now lives in
+`simchi/findings/cta/` (repo-relative paths, every figure computed, tests on constructed data,
+`tests/test_findings_cta.py`); its output carries the badge *Exploratory*, is written to `build/lab/` and is
+shown only in the terminal's Lab under the "not validated" banner. The public terminal no longer shows or ships
+it. The crash comparison now uses 500 m cells (both directions and overlapping routes merged, each crash site
+counted once), per-bus delay (seconds lost per km) instead of bus-hours, and descriptive wording only: serious
+crashes and bus delay concentrate on the same arterials. None of it is a result until it is recomputed by that
+code and passes a check committed before its data are read. The archive dates already read cannot be un-read;
+whether W2, W3 and W10 need an amendment because of it is the owner's decision.
 
 ## Promised vs delivered (W5)
 

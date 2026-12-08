@@ -1,0 +1,70 @@
+name: Off-site backup (copy only)
+
+# Daily copy of the collected data to an S3-compatible bucket outside GitHub (design: docs/HOSTING.md).
+# Copies history-* release assets and the vehicles-<run id> artifacts of live.yml (14-day retention) that
+# the bucket does not hold yet. It never deletes or replaces anything, on GitHub or in the bucket, and makes
+# no CTA request. It does nothing until the repository variable BACKUP_URL (s3://bucket/prefix) is set, with
+# the secrets BACKUP_AWS_ACCESS_KEY_ID and BACKUP_AWS_SECRET_ACCESS_KEY (and the variable S3_ENDPOINT_URL for
+# providers other than AWS). It shares the token's API rate limit with archive.yml, so it waits while
+# archive.yml runs and stops (resuming the next day) when fewer than 500 calls remain.
+on:
+  schedule:
+    - cron: "11 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: vars.BACKUP_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BACKUP_URL: ${{ vars.BACKUP_URL }}
+      S3_ENDPOINT_URL: ${{ vars.S3_ENDPOINT_URL }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.BACKUP_REGION || 'auto' }}
+      ALERT_ISSUES: ${{ vars.ALERT_ISSUES }}
+      ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+      PYTHONPATH: .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install (exact versions from requirements-collect.lock)
+        run: python -m pip install --require-hashes -r requirements-collect.lock
+      - name: Gather what the bucket lacks
+        run: |
+          set -euo pipefail
+          quota_ok() { [ "$(gh api rate_limit -q .resources.core.remaining)" -ge 500 ]; }
+          while [ "$(gh run list -R "$GITHUB_REPOSITORY" -w archive.yml -s in_progress --json databaseId -q length)" -gt 0 ]; do
+            echo "archive.yml is running: waiting 10 min"; sleep 600
+          done
+          python -m simchi.collect ls --storage "$BACKUP_URL" > have.txt
+          mkdir -p stage
+          for tag in $(gh release list -R "$GITHUB_REPOSITORY" -L 100 --json tagName -q '.[].tagName' | grep '^history-' || true); do
+            for name in $(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
+              grep -qx "$tag/$name" have.txt && continue
+              quota_ok || { echo "rate limit floor reached: the rest is copied tomorrow"; break 2; }
+              gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$name" -D "stage/$tag"
+            done
+          done
+          since=$(date -u -d "-13 day" +%Y-%m-%d)
+          gh run list -R "$GITHUB_REPOSITORY" -w live.yml -s success -L 5000 --created ">=$since" --json databaseId,createdAt \
+            -q '.[] | "\(.databaseId) \(.createdAt[0:10])"' > runs.txt
+          while read -r id day; do
+            grep -q "^runs/$day/$id/" have.txt && continue
+            quota_ok || { echo "rate limit floor reached: the rest is copied tomorrow"; break; }
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -n "vehicles-$id" -D "stage/runs/$day/$id" || echo "run $id: no artifact"
+          done < runs.txt
+      - name: Copy to the bucket (append-only, sha256 checked after each copy)
+        run: python -m simchi.collect backup --from stage --to "$BACKUP_URL"

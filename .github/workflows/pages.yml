@@ -31,8 +31,10 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Install simchi
-        run: python -m pip install -e ".[test]"
+      - name: Install simchi (exact versions from requirements.lock, hash-checked)
+        run: |
+          python -m pip install --require-hashes -r requirements.lock
+          python -m pip install --no-deps -e .
 
       - name: Tests
         run: python -m pytest -q -p no:cacheprovider
@@ -56,6 +58,15 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+
+      - name: City Terminal data and basemap (branch terminal-data, written by terminal-data.yml; read only)
+        run: |
+          if git clone -q --depth 1 --branch terminal-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/td"; then
+            echo "TERMINAL_DATA=$RUNNER_TEMP/td/terminal" >> "$GITHUB_ENV"
+            echo "TERMINAL_BASEMAP=$RUNNER_TEMP/td/basemap" >> "$GITHUB_ENV"
+          else
+            echo "no terminal-data branch yet: the terminal is built without data and says so"
+          fi
 
       - name: Build and test viewer
         working-directory: viewer

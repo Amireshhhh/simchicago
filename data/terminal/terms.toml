@@ -1,0 +1,51 @@
+# Terms of use of each data source the City Terminal shows, as far as they have been read.
+# status = "read": the page was read on `read` and the quoted text is in `doc` (verbatim there).
+# status = "owner_read": the project owner read the page on `read` and judged this use compliant; no text is quoted.
+# status = "not_read": the page has not been read by this project; nothing is claimed about its terms.
+# simchi/terminal/sources.py turns this into sources.json; the Chicago disclaimer is taken from `doc`.
+
+[chi]
+portal_home = "https://data.cityofchicago.org"
+publisher = "City of Chicago"
+terms_url = "https://www.chicago.gov/city/en/narr/foia/data_disclaimer.html"
+status = "read"
+read = "2026-11-12"
+doc = "docs/DATASETS.md"
+must_show = "disclaimer"
+summary = "The City of Chicago Data Terms of Use ask any application that uses the data to show the City's disclaimer where users can read it (quoted below). They also let the City require a user to stop displaying or distributing its data."
+
+[nyc]
+portal_home = "https://opendata.cityofnewyork.us"
+publisher = "City of New York"
+terms_url = "https://opendata.cityofnewyork.us/overview/#termsofuse"
+status = "owner_read"
+read = "2026-12-08"
+why = "the project owner read these terms and judged this use compliant; the page could not be fetched from the build environment, so no text of the terms is quoted here"
+
+[la]
+portal_home = "https://data.lacity.org"
+publisher = "City of Los Angeles"
+terms_url = "https://data.lacity.org"
+status = "owner_read"
+read = "2026-12-08"
+why = "the project owner read these terms and judged this use compliant; the page could not be fetched from the build environment, so no text of the terms is quoted here"
+
+[cta]
+name = "Chicago Transit Authority (GTFS schedule, Bus Tracker, Train Tracker)"
+home = "https://www.transitchicago.com/developers/"
+terms_url = "https://www.transitchicago.com/developers/terms/"
+status = "read"
+read = "2026-11-12"
+doc = "docs/CTA_TERMS.md"
+credit = "Data provided by Chicago Transit Authority (GTFS, CTA Bus Tracker, CTA Train Tracker)."
+summary = "The CTA Developer License Agreement licenses CTA Data for assisting transit riders or promoting public transportation, forbids implying affiliation with or endorsement by CTA, allows caching with reasonable efforts to keep it up to date, forbids selling CTA Data, and makes a credit line optional."
+
+[osm]
+name = "Basemap: Protomaps tiles built from OpenStreetMap"
+home = "https://github.com/protomaps/basemaps"
+terms_url = "https://github.com/protomaps/basemaps#licensing-and-attribution-guidelines"
+status = "read"
+read = "2026-12-08"
+doc = "docs/TERMINAL_DESIGN.md"
+credit = "Protomaps © OpenStreetMap contributors"
+summary = "The Protomaps README states that the tilesets are Produced Works of OpenStreetMap under the Open Database License and that web maps using them must visibly attribute © OpenStreetMap, for example in the corner of the map. The map shows that attribution."

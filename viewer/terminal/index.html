@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City Terminal · Chicago · New York · Los Angeles open data</title>
+<meta name="description" content="A terminal for the open-data portals of Chicago, New York City and Los Angeles: boards, maps, every dataset, with a receipt for every number.">
+<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="terminal.css">
+<script>try{var t=localStorage.getItem('ct.theme');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch(e){document.documentElement.dataset.theme='dark'}</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i aria-hidden="true"></i>CITY TERMINAL</div>
+  <nav class="seg" id="cities" aria-label="City"></nav>
+  <nav class="seg" id="spaces" aria-label="Space"></nav>
+  <div class="cmdwrap">
+    <label for="cmd" class="sr">Command</label>
+    <input id="cmd" class="cmd" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list" placeholder="/ or Ctrl+K: chi · compare chi nyc · map crashes 2024..2025 hex · ds search permits · help">
+    <ul id="sugg" class="sugg" role="listbox" hidden></ul>
+  </div>
+  <button id="theme" aria-label="Switch to light theme">light</button>
+  <span class="clock num" id="clock" aria-hidden="true"></span>
+</header>
+<div class="ticker" role="region" aria-label="Ticker: headline numbers of the current city"><div class="track" id="ticker"></div></div>
+<main id="main" tabindex="-1"></main>
+<footer class="status" id="status" role="status" aria-live="polite"><span>loading</span></footer>
+<aside class="drawer" id="drawer" aria-label="Inspector" inert><button class="x" aria-label="Close inspector">✕</button><div id="drawerBody"></div></aside>
+<script type="module" src="app.js"></script>
+</body>
+</html>
