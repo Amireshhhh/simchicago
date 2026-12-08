@@ -6,3 +6,5 @@ viewer/node_modules/
 viewer/dist/
 reports/experiments/*/runs.csv
 .venv/
+build/
+.archive/

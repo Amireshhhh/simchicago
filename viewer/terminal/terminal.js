@@ -1,7 +1,6 @@
 // City Terminal: browse, filter, plot, map and auto-analyse any dataset of the Chicago, NYC and LA open-data portals.
 import { CITIES, soql, resourceUrl, loadCatalog, fetchJsonMaybeGz, roles, whereClause, and, q, portalPage } from './soda.js';
 import { lineChart, hbar, columns, mapView, fmt, fmtInt, fmtMonth, S, tip } from './charts.js';
-import { renderFindings } from './findings.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -16,7 +15,7 @@ const FEATURED = {
 const WINDOWS = [['all', 0], ['10Y', 3650], ['5Y', 1826], ['1Y', 365], ['90D', 90], ['30D', 30]];
 
 const st = { city: 'chi', catalogs: {}, cat: null, sort: 'views', onlyFresh: false, search: '', ds: null, tab: 'overview',
-  filters: [], window: 0, dateField: null, explore: { group: null, measure: 'count', mfield: null, split: null, chart: 'auto' }, findings: null };
+  filters: [], window: 0, dateField: null, explore: { group: null, measure: 'count', mfield: null, split: null, chart: 'auto' } };
 const status = (html) => { $('#status').innerHTML = html; };
 
 // ================================================================== boot
@@ -28,13 +27,12 @@ async function boot() {
   cmd.addEventListener('input', () => { st.search = cmd.value.trim(); if (!/^(chi|nyc|la|find|findings)$/i.test(st.search)) renderList(); });
   cmd.addEventListener('keydown', (e) => { if (e.key === 'Enter') command(cmd.value.trim()); if (e.key === 'Escape') { cmd.value = ''; st.search = ''; renderList(); cmd.blur(); } });
   addEventListener('keydown', (e) => {
-    if (e.altKey && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); go(['#/chi', '#/nyc', '#/la', '#/findings'][+e.key - 1]); }
+    if (e.altKey && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); go(['#/chi', '#/nyc', '#/la'][+e.key - 1]); }
     if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') { e.preventDefault(); cmd.focus(); cmd.select(); }
     if (e.key === 'Escape' && document.activeElement.tagName !== 'INPUT' && st.ds) go(`#/${st.city}`);
   });
   addEventListener('hashchange', route);
   setInterval(clock, 1000); clock();
-  fetch('data/chicago_findings.json').then((r) => r.json()).then((j) => { st.findings = j; ticker(); }).catch(() => {});
   await route();
 }
 function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
@@ -47,7 +45,6 @@ function command(s) {
   if (['chi', 'chicago'].includes(low)) return go('#/chi');
   if (['nyc', 'ny', 'new york'].includes(low)) return go('#/nyc');
   if (['la', 'los angeles'].includes(low)) return go('#/la');
-  if (['find', 'findings', 'transit', 'cta'].includes(low)) return go('#/findings');
   const m = low.match(/^([a-z0-9]{4}-[a-z0-9]{4})$/);
   if (m) { const city = Object.keys(st.catalogs).find((c) => st.catalogs[c].byId[m[1]]) || st.city; return go(`#/${city}/${m[1]}`); }
   const first = filtered()[0]; if (first) go(`#/${st.city}/${first.id}`);
@@ -64,16 +61,8 @@ async function ensureCatalog(city) {
 
 async function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  const city = parts[0] === 'findings' ? 'findings' : (CITIES[parts[0]] ? parts[0] : 'chi');
+  const city = CITIES[parts[0]] ? parts[0] : 'chi';
   document.querySelectorAll('.city').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.city === city)));
-  if (city === 'findings') {
-    $('#main').classList.add('wide'); st.ds = null;
-    const view = $('#view'); view.scrollTop = 0;
-    if (!st.findings) { try { st.findings = await (await fetch('data/chicago_findings.json')).json(); } catch (e) { view.innerHTML = `<div class="err">findings data missing: ${esc(e.message)}</div>`; return; } }
-    renderFindings(view, st.findings);
-    status(`<span class="k">CHI TRANSIT FINDINGS</span><span>computed from the SimChicago polling archive ${esc(st.findings.coverage.stats_dates.join(' → '))}</span><span>generated ${esc(st.findings.generated_utc)}</span>`);
-    return;
-  }
   $('#main').classList.remove('wide');
   if (city !== st.city) { st.city = city; st.cat = null; }
   try { await ensureCatalog(city); } catch (e) { $('#view').innerHTML = `<div class="err">Could not load the ${CITIES[city].name} catalog: ${esc(e.message)}</div>`; return; }
@@ -89,12 +78,6 @@ function ticker() {
   for (const [k, c] of Object.entries(st.catalogs)) {
     const s = c.summary;
     items.push(`<span><b>${CITIES[k].code}</b> ${fmtInt(s.datasets)} datasets · <span class="up">${fmtInt(s.status.fresh)} on schedule</span> · <span class="dn">${fmtInt((s.status.overdue || 0) + (s.status.late || 0))} late/overdue</span> · ${fmtInt(s.updated_within_7d)} updated in 7 d</span>`);
-  }
-  const f = st.findings;
-  if (f) {
-    items.push(`<span><b>CTA BUS</b> ${fmtInt(f.excess_wait.excess_rider_hours)} rider-hours of excess waiting per weekday (uneven spacing)</span>`);
-    items.push(`<span><b>CTA BUS</b> ${fmtInt(f.slowdown.bus_hours_per_weekday)} bus-hours/weekday lost to daytime slowdown = ${(f.slowdown.share * 100).toFixed(1)}% of scheduled bus-hours</span>`);
-    const d = f.crash_overlap.deciles; items.push(`<span><b>SAFETY</b> slowest-decile bus segments: ${(d[9].ka_2025 / d[0].ka_2025).toFixed(1)}× the 2025 fatal+serious crashes of the fastest decile</span>`);
   }
   const html = items.join('');
   $('#ticker').innerHTML = html + html;

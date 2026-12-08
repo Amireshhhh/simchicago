@@ -22,7 +22,8 @@ writeFileSync('dist/standalone.html', page);
 console.log('dist/standalone.html', (page.length / 1024).toFixed(0) + ' KB');
 
 // City Terminal (viewer/terminal): static ES modules, plus the portal catalogs and street centerlines it reads.
-cpSync('terminal', 'dist/terminal', { recursive: true });
+// chicago_findings.json (exploratory CTA findings from the 2026 polling archive) is quarantined: never published.
+cpSync('terminal', 'dist/terminal', { recursive: true, filter: (src) => !src.endsWith('chicago_findings.json') && !src.endsWith('findings.js') });
 mkdirSync('dist/terminal/data', { recursive: true });
 for (const [src, dst] of [['catalog.json.gz', 'catalog_chi.json.gz'], ['catalog_nyc.json.gz', 'catalog_nyc.json.gz'], ['catalog_la.json.gz', 'catalog_la.json.gz']])
   if (existsSync(`../data/portal/${src}`)) cpSync(`../data/portal/${src}`, `dist/terminal/data/${dst}`);
