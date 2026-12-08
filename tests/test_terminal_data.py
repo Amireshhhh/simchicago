@@ -427,3 +427,23 @@ def test_build_writes_sources_json(tmp_path, monkeypatch):
     s = json.loads((tmp_path / "sources.json").read_text())
     assert [c["city"] for c in s["cities"]] == ["chi", "nyc", "la"]
     assert sources.TERMS.exists()
+
+
+def test_get_backs_off_2_4_8_16_32_then_raises():
+    import urllib.error
+    waits = []
+
+    def req(u):
+        raise urllib.error.HTTPError(u, 503, "Service Unavailable", {}, None)
+    with pytest.raises(urllib.error.HTTPError):
+        soda.get("https://x/y", request=req, sleep=waits.append)
+    assert waits == [2, 4, 8, 16, 32]
+    waits.clear()
+    with pytest.raises(urllib.error.HTTPError):   # a 4xx other than 429 is not retried
+        soda.get("https://x/y", request=lambda u: (_ for _ in ()).throw(urllib.error.HTTPError(u, 400, "Bad", {}, None)), sleep=waits.append)
+    assert waits == []
+
+
+def test_area_table_default_window_is_one_month():
+    import inspect
+    assert inspect.signature(maplayers.area_table).parameters["window"].default == 1

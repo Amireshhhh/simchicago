@@ -128,3 +128,13 @@ test('sources page: unread terms are said to be unread, read terms show their di
   assert.equal(parse('sources', S).state.space, 'sources');
   assert.equal(parseHash(format({ city: 'la', space: 'sources' })).space, 'sources');
 });
+
+test('axis ticks cover the whole data range (no line drawn above the top tick)', async () => {
+  globalThis.addEventListener ??= () => {};   // charts.js registers a window scroll listener at load
+  const { ticks } = await import('../terminal/src/charts.js');
+  for (const [lo, hi] of [[0, 190], [0, 9999], [0, 1], [-3, 7], [0, 152.4], [81, 199]]) {
+    const t = ticks(Math.min(0, lo), hi);
+    assert.ok(t[0] <= Math.min(0, lo) && t.at(-1) >= hi, `${lo}..${hi}: ${t}`);
+    assert.ok(t.length <= 7, `${lo}..${hi}: ${t}`);
+  }
+});

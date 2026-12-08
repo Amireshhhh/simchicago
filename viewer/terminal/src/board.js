@@ -24,6 +24,9 @@ export function renderBoard(host, ctx, city, board, { compact = false } = {}) {
   return wrap;
 }
 
+/* the KPI's visible value; the button's accessible name starts with the same text */
+const kv = (k) => (k.format === 'pct' ? fmt(k.value, 'pct') : Number(k.value).toLocaleString('en-US', { maximumFractionDigits: 1 }));
+
 function drawBoard(wrap, ctx, bd, compact) {
   const ok = [], blocked = [];
   for (const p of bd.panels) (problems(p).length ? blocked : ok).push(p);
@@ -33,7 +36,7 @@ function drawBoard(wrap, ctx, bd, compact) {
     const k = document.createElement('div');
     k.className = 'kpis';
     k.innerHTML = kp.map((p) => `<div class="kpi"><div class="l">${esc(p.kpi.label)}</div>
-      <button class="v num" data-rc="${esc(p.id)}" aria-label="${esc(p.kpi.label)}: ${esc(fmt(p.kpi.value, p.kpi.format))}, open receipt">${esc(p.kpi.format === 'pct' ? fmt(p.kpi.value, 'pct') : Number(p.kpi.value).toLocaleString('en-US', { maximumFractionDigits: 1 }))}</button>
+      <button class="v num" data-rc="${esc(p.id)}" aria-label="${esc(kv(p.kpi))} ${esc(p.kpi.label)}, open receipt">${esc(kv(p.kpi))}</button>
       <div class="c">${p.kpi.change != null ? esc(pct(p.kpi.change)) + ' on the 12 months before' : '&nbsp;'}</div></div>`).join('');
     k.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = () => ctx.receipt(ok.find((p) => p.id === b.dataset.rc))));
     wrap.append(k);

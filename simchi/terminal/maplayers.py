@@ -99,9 +99,9 @@ def hex_counts(table: pa.Table, res_list=H3_RES) -> dict:
     return out
 
 
-def area_table(ctx: Ctx, city: str, kind: str, months: int = 24, name_to_code: dict | None = None, window: int = 3):
+def area_table(ctx: Ctx, city: str, kind: str, months: int = 24, name_to_code: dict | None = None, window: int = 1):
     """Counts by type, area and month, queried in windows of `window` months (one grouped query over two years
-    times out on the largest portals)."""
+    times out on the largest portals, and 3-month windows still drew 503s and timeouts on 2026-12-08)."""
     ds, typ, area, dt, layer = AREAS[(city, kind)]
     end = last_complete_month(ctx.today)
     mlist = month_range(end, months)

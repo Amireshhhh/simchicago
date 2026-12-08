@@ -41,9 +41,16 @@ export function ticks(lo, hi, n = 4) {
   if (hi <= lo) hi = lo + 1;
   const step0 = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(step0));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= step0);
-  const out = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+  const out = [];   // the first tick is at or below lo and the last at or above hi, so no value is drawn outside the axis
+  const end = Math.ceil(hi / step - 1e-9) * step;
+  for (let v = Math.floor(lo / step + 1e-9) * step; v <= end + 1e-9; v += step) out.push(+v.toFixed(10));
   return out;
+}
+/** the height left in host after what is already in it (a legend), within 110..260; d where host has no size yet */
+export function fit(host, d) {
+  const used = [...host.children].reduce((a, c) => a + c.getBoundingClientRect().height, 0);
+  const free = host.clientHeight ? host.clientHeight - used - 10 : d;
+  return Math.max(110, Math.min(260, Math.floor(free)));
 }
 function svg(host, h) {
   const w = Math.max(240, host.clientWidth || 480);
@@ -60,9 +67,10 @@ function legend(host, series) {
 }
 
 /** data {x: [...], series: [{name, values}]} */
-export function line(host, data, { units = '', height = 180, format } = {}) {
+export function line(host, data, { units = '', height, format } = {}) {
   const { x, series } = data;
   legend(host, series);
+  height ??= fit(host, 180);
   const [s, w] = svg(host, height);
   s.setAttribute('aria-label', `line chart, ${series.map((q) => q.name).join(' and ')}, ${units}`);
   const m = { l: 44, r: 12 + Math.min(110, 7 * Math.max(...series.map((q) => q.name.length))), t: 8, b: 20 };
@@ -101,8 +109,9 @@ export function line(host, data, { units = '', height = 180, format } = {}) {
   hit.addEventListener('pointerleave', () => { tip(null); xh.setAttribute('visibility', 'hidden'); dots.forEach((d) => d.setAttribute('visibility', 'hidden')); });
 }
 
-export function columns(host, data, { units = '', height = 170, format } = {}) {
+export function columns(host, data, { units = '', height, format } = {}) {
   const { x, series } = data;
+  height ??= fit(host, 170);
   const vals = series[0].values;
   const [s, w] = svg(host, height);
   s.setAttribute('aria-label', `column chart, ${series[0].name}, ${units}`);

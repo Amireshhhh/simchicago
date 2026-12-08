@@ -46,7 +46,7 @@ mkdirSync(`${T}/duckdb`, { recursive: true });
 for (const f of ['duckdb-eh.wasm', 'duckdb-mvp.wasm', 'duckdb-browser-eh.worker.js', 'duckdb-browser-mvp.worker.js']) cpSync(`node_modules/@duckdb/duckdb-wasm/dist/${f}`, `${T}/duckdb/${f}`);
 const tdata = process.env.TERMINAL_DATA || '../build/terminal';
 mkdirSync(`${T}/data/lab`, { recursive: true });
-if (existsSync(`${tdata}/index.json`)) cpSync(tdata, `${T}/data`, { recursive: true, filter: (p) => !p.endsWith('build.log') && !p.endsWith('chicago_findings.json') });
+if (existsSync(`${tdata}/index.json`)) cpSync(tdata, `${T}/data`, { recursive: true, filter: (p) => !p.endsWith('build.log') && !p.endsWith('chicago_findings.json') && !/[\/]checks([\/]|$)/.test(p) });
 else console.warn(`terminal data missing at ${tdata}: run python -m simchi.terminal build --out ${tdata}`);
 for (const [src, dst] of [['catalog.json.gz', 'catalog_chi.json.gz'], ['catalog_nyc.json.gz', 'catalog_nyc.json.gz'], ['catalog_la.json.gz', 'catalog_la.json.gz']])
   if (existsSync(`../data/portal/${src}`)) cpSync(`../data/portal/${src}`, `${T}/data/${dst}`);

@@ -35,7 +35,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,6 +62,14 @@ jobs:
           for p in ix["problems"]:
               print(" -", p)
           EOF
+      - name: Lab exploratory CTA figures (reads the history-* release assets; never writes to them)
+        working-directory: src
+        continue-on-error: true   # the Lab then says the file is missing; the boards and maps still publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m simchi.findings.cta --archive "$RUNNER_TEMP/archive" --download \
+            --out "$RUNNER_TEMP/out/terminal/lab/cta_exploratory.json"
       - name: Basemap source (latest Protomaps daily build)
         id: src
         run: |
