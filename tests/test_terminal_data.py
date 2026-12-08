@@ -1,9 +1,11 @@
 """simchi.terminal on constructed data: SODA adapter, exact statistics, receipts and wording, boards, map layers,
 boundaries and the offline build."""
 import gzip
+import hashlib
 import io
 import json
 import math
+import re
 from datetime import date
 
 import pytest
@@ -259,13 +261,21 @@ def test_crash_points_and_hexes():
                     {"crash_date": "2025-01-05T10:00:00.000", "latitude": "0", "longitude": "0"},
                     {"crash_date": "2024-01-05T10:00:00.000", "latitude": "41.9", "longitude": "-87.7"}],
             "la": [{"date_occ": "2025-03-01T00:00:00.000", "location_1": {"type": "Point", "coordinates": [-118.25, 34.05]}}, {"date_occ": "2025-03-01T00:00:00.000"}]}
-    ctx = FakeCtx(lambda c, d, p: rows[c])
+    def in_window(c, d, p):   # a portal that applies the query's date range
+        a, b = re.findall(r"'(\d{4}-\d{2})-01T", p["$where"])
+        return [r for r in rows[c] if "date_occ" in r or a <= r["crash_date"][:7] < b]
+    ctx = FakeCtx(in_window)
     t, meta = maplayers.crash_points(ctx, "chi")
-    assert t.num_rows == 2 and meta["dropped"] == 2 and meta["month0"] == "2024-12"
+    assert t.num_rows == 2 and meta["dropped"] == 1 and meta["month0"] == "2024-12"   # the (0, 0) row; 2024-01 is outside every window
+    # one query per month, oldest first, each with the coordinate filter; one receipt over all 24 responses
+    assert len(ctx.calls) == 24 and "crash_date >= '2024-12-01T00:00:00' AND crash_date < '2025-01-01T00:00:00'" in ctx.calls[0][2]["$where"]
+    assert all("latitude IS NOT NULL AND longitude IS NOT NULL" in q[2]["$where"] for q in ctx.calls)
+    assert "(and 23 more windows of 1 month; sha256 over all responses)" in meta["receipt"]["query"]
+    assert meta["receipt"]["sha256"] == hashlib.sha256(("b" * 64 * 24).encode()).hexdigest()
     assert t.column("month").to_pylist() == [1, 23] and t.column("serious").to_pylist() == [1, 0]
     hx = maplayers.hex_counts(t, (8,))["8"]
     assert len(hx["cells"]) == 1 and sorted(r[1:] for r in hx["rows"]) == [[1, 1, 1], [23, 1, 0]]
-    t2, m2 = maplayers.crash_points(FakeCtx(lambda c, d, p: rows[c]), "la")
+    t2, m2 = maplayers.crash_points(FakeCtx(lambda c, d, p: rows[c] if "'2025-03-01T" in p["$where"].split(" AND ")[0] else []), "la")
     assert t2.num_rows == 1 and t2.column("serious").to_pylist() == [-1] and abs(t2.column("lon")[0].as_py() + 118.25) < 1e-4
 
 

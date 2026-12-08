@@ -48,15 +48,33 @@ def _f(x):
         return None
 
 
-def crash_points(ctx: Ctx, city: str, months: int = 24):
+def windowed(ctx: Ctx, city: str, ds: str, mlist: list[str], window: int, params, fields: list[str], dt: str):
+    """Runs params(where) once per `window` months of mlist (where = the date range on field dt) and returns all
+    rows with one receipt: the first window's query, the number of windows, and a sha256 over every response."""
+    rows, recs = [], []
+    for i in range(0, len(mlist), window):
+        a, b = mlist[i], month_add(mlist[min(i + window, len(mlist)) - 1], 1)
+        r, rec = ctx.query(city, ds, params(f"{dt} >= '{a}-01T00:00:00' AND {dt} < '{b}-01T00:00:00'"), fields, paged=True)
+        rows += r
+        recs.append(rec)
+    rec = dict(recs[0])
+    if len(recs) > 1:
+        rec["query"] = f"{recs[0]['query']} (and {len(recs) - 1} more windows of {window} month{'s' if window > 1 else ''}; sha256 over all responses)"
+        rec["sha256"] = hashlib.sha256("".join(x["sha256"] for x in recs).encode()).hexdigest()
+    return rows, rec
+
+
+def crash_points(ctx: Ctx, city: str, months: int = 24, window: int = 1):
     c, p = STREETS[city], CRASH_POINTS[city]
     end = last_complete_month(ctx.today)
     mlist = month_range(end, months)
     month0 = mlist[0]
     cols = [c["date"], *(k for k in (p["lat"], p["lon"], p["point"]) if k), *p["sev"]]
     notnull = f"{p['point']} IS NOT NULL" if p["point"] else f"{p['lat']} IS NOT NULL AND {p['lon']} IS NOT NULL"
-    w = f"{c['date']} >= '{month0}-01T00:00:00' AND {c['date']} < '{month_add(end, 1)}-01T00:00:00' AND {notnull}"
-    rows, rec = ctx.query(city, c["ds"], {"$select": ", ".join(cols), "$where": w, "$order": ":id"}, cols, paged=True)
+    # one query per month: a single 24-month query pages at offsets past 200,000 rows and failed on the Chicago
+    # portal in all three live runs of 2026-12-08 (HTTP 500, HTTP 503, read timeout)
+    rows, rec = windowed(ctx, city, c["ds"], mlist, window,
+                         lambda w: {"$select": ", ".join(cols), "$where": f"{w} AND {notnull}", "$order": ":id"}, cols, c["date"])
     idx = {m: i for i, m in enumerate(mlist)}
     lat, lon, mon, sev = [], [], [], []
     dropped = 0
@@ -105,18 +123,9 @@ def area_table(ctx: Ctx, city: str, kind: str, months: int = 24, name_to_code: d
     ds, typ, area, dt, layer = AREAS[(city, kind)]
     end = last_complete_month(ctx.today)
     mlist = month_range(end, months)
-    rows, recs = [], []
-    for i in range(0, len(mlist), window):
-        a, b = mlist[i], month_add(mlist[min(i + window, len(mlist)) - 1], 1)
-        w = f"{dt} >= '{a}-01T00:00:00' AND {dt} < '{b}-01T00:00:00'"
-        r, rec = ctx.query(city, ds, {"$select": f"{typ} AS t, {area} AS a, date_trunc_ym({dt}) AS m, count(*) AS n", "$where": w,
-                                      "$group": "t, a, m", "$order": "t, a, m"}, [typ, area, dt], paged=True)
-        rows += r
-        recs.append(rec)
-    rec = dict(recs[0])
-    if len(recs) > 1:
-        rec["query"] = f"{recs[0]['query']} (and {len(recs) - 1} more windows of {window} months; sha256 over all responses)"
-        rec["sha256"] = hashlib.sha256("".join(x["sha256"] for x in recs).encode()).hexdigest()
+    rows, rec = windowed(ctx, city, ds, mlist, window,
+                         lambda w: {"$select": f"{typ} AS t, {area} AS a, date_trunc_ym({dt}) AS m, count(*) AS n", "$where": w,
+                                    "$group": "t, a, m", "$order": "t, a, m"}, [typ, area, dt], dt)
     T, A, M, N = [], [], [], []
     unmatched = 0
     for r in rows:
