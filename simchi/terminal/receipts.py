@@ -9,6 +9,8 @@ from simchi.paths import ROOT
 
 BADGES = ("Measured", "Pre-registered pass", "Pre-registered fail", "Exploratory", "Insufficient data")
 PUBLIC_BADGES = tuple(b for b in BADGES if b != "Exploratory")
+# tests of the simulation (reports/findings.json domain): simulated results, shown only in the Lab
+SIM_DOMAIN = "simulation model"
 CAUSAL = re.compile(r"\b(caus(?:e|es|ed|ing)|leads? to|led to|leading to|kill(?:s|ed|ing)?|driv(?:e|es|en|ing)|drove)\b", re.I)
 
 

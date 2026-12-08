@@ -74,13 +74,18 @@ function gaps(lb, ctx, x, st) {
 }
 
 async function sim(lb, ctx) {
-  let v = null;
+  let v = null, f = null;
   try { v = await ctx.load('lab/validation.json'); } catch { /* shown below */ }
+  try { f = await ctx.load('lab/findings.json'); } catch { /* shown below */ }
+  const simTests = (f?.tested || []).filter((t) => t.domain === 'simulation model');
   const checks = v ? Object.entries(v.checks || {}) : [];
   lb.innerHTML = `<div class="banner" role="note">${badgeHtml(LAB_LABEL)} Everything in this frame is <b>simulated</b>: synthetic travellers on the CTA network, not observations.</div>
     <iframe class="simframe" title="SimChicago simulation (three.js)" src="../index.html#simulate" loading="lazy"></iframe>
     <h2 style="font-size:15px">How the simulation is checked</h2>
     ${v ? `<p class="units">reports/validation.json: ${full(v.n_agents)} synthetic agents, build seed ${full(v.build_seed)}; ${checks.filter(([, c]) => c.pass).length} of ${checks.length} checks pass.</p>
       <ul class="vlist">${checks.map(([k, c]) => `<li>${c.pass ? '<span class="badge b-pass">✓ pass</span>' : '<span class="badge b-fail">✕ fail</span>'}<span><b>${esc(k.replace(/_/g, ' '))}</b>: ${esc(c.summary || '')}</span></li>`).join('')}</ul>`
-      : '<div class="empty"><b>No validation report in this deployment</b></div>'}`;
+      : '<div class="empty"><b>No validation report in this deployment</b></div>'}
+    <h2 style="font-size:15px">Pre-registered tests of the simulation</h2>
+    ${simTests.length ? `<ul class="vlist">${simTests.map((t) => `<li>${badgeHtml(t.status === 'pass' ? 'Pre-registered pass' : 'Pre-registered fail')}<span><b>${esc(t.title)}</b>: ${esc(t.headline || '')}</span></li>`).join('')}</ul>
+      <p class="units">Source: reports/findings.json (python -m simchi.findings). These are simulated results and appear only here.</p>` : '<p class="units">none in this deployment</p>'}`;
 }

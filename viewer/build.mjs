@@ -52,6 +52,7 @@ for (const [src, dst] of [['catalog.json.gz', 'catalog_chi.json.gz'], ['catalog_
   if (existsSync(`../data/portal/${src}`)) cpSync(`../data/portal/${src}`, `${T}/data/${dst}`);
 if (existsSync('../build/lab/cta_exploratory.json')) cpSync('../build/lab/cta_exploratory.json', `${T}/data/lab/cta_exploratory.json`);
 cpSync('../reports/validation.json', `${T}/data/lab/validation.json`);
+cpSync('../reports/findings.json', `${T}/data/lab/findings.json`);
 const bmRoot = process.env.TERMINAL_BASEMAP;
 writeFileSync(`${T}/data/basemap.json`, JSON.stringify({ available: false, reason: 'no basemap extract in this build (TERMINAL_BASEMAP not set)' }));
 if (bmRoot && existsSync(bmRoot)) {

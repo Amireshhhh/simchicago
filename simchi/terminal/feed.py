@@ -37,6 +37,8 @@ def from_tests(week: str, sha: str) -> list[dict]:
     rec = R.pinned("reports/findings.json", hashlib.sha256(p.read_bytes()).hexdigest(), "Findings board (python -m simchi.findings)", "simchi.findings", sha)
     cards = []
     for t in f["tested"]:
+        if t.get("domain") == R.SIM_DOMAIN:
+            continue                     # simulated: Lab only
         cards.append({"id": f"test.{t['id']}@{week}", "week": week, "city": "chi", "topic": t.get("domain", "tests"),
                       "badge": "Pre-registered pass" if t["status"] == "pass" else "Pre-registered fail",
                       "title": t["title"], "number": t.get("number"), "format": "text", "label": t.get("headline"),

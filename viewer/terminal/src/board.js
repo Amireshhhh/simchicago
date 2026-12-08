@@ -72,7 +72,7 @@ export function panelEl(p, ctx, w, h, onSize, cols = 12) {
     body.innerHTML = '';
     if (!hasData) { body.innerHTML = `<div class="empty"><b>No number shown</b>${esc(p.reason || '')}</div>`; return; }
     if (showTable || p.kind === 'table') { const [hd, rows] = tableRows(p.kind, p.data); table(body, hd, rows); return; }
-    const o = { units: p.units, format: p.kpi?.format };
+    const o = { units: p.units };   // the KPI's format (e.g. a share) is not the chart's
     ({ line, columns, hbar, heat }[p.kind] || (() => { body.textContent = `unknown chart kind ${p.kind}`; }))(body, p.data, o);
   };
   requestAnimationFrame(draw);

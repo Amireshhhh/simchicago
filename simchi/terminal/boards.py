@@ -405,7 +405,8 @@ def transit(ctx: Ctx, city: str) -> list:
         rec = R.pinned("reports/findings.json", hashlib.sha256(p.read_bytes()).hexdigest(), "Findings board (python -m simchi.findings)", "simchi.findings", ctx.sha)
         rows = [{"id": t["id"], "label": t["title"], "status": t["status"], "number": t.get("number"), "interval": t.get("interval"),
                  "headline": t.get("headline"), "domain": t.get("domain"), "prereg": t.get("prereg"),
-                 "badge": "Pre-registered pass" if t["status"] == "pass" else "Pre-registered fail"} for t in f["tested"]]
+                 "badge": "Pre-registered pass" if t["status"] == "pass" else "Pre-registered fail"} for t in f["tested"]
+                if t.get("domain") != R.SIM_DOMAIN]   # tests of the simulation are shown in the Lab only
         n_pass = sum(r["status"] == "pass" for r in rows)
         return panel(city, b, "tests", "table", f"{n_pass} of {len(rows)} pre-registered tests passed; the {len(rows) - n_pass} failures stay listed",
                      "pre-registered tests", "reports/findings.json", "Measured", rec, {"rows": rows})

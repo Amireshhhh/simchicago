@@ -228,7 +228,7 @@ def test_transit_board_uses_pinned_mirror_and_findings():
     assert r["receipt"]["source"] == "pinned" and r["data"]["x"][-1] == "2026-08" and R.problems(r) == []
     assert ps["delivered"]["badge"] == "Insufficient data" and "W2" in ps["delivered"]["reason"]
     f = json.loads((DATA.parent / "reports/findings.json").read_text())
-    assert len(ps["tests"]["data"]["rows"]) == len(f["tested"])
+    assert len(ps["tests"]["data"]["rows"]) == len([t for t in f["tested"] if t.get("domain") != R.SIM_DOMAIN])
 
 
 def test_every_queried_field_exists_in_the_catalog():
@@ -359,3 +359,16 @@ def test_boundary_fetch_retries_on_503(monkeypatch):
         return body
     g = geo.build_layer("chi", "ward", "abc", request=req, pins={})
     assert len(calls) == 3 and g["features"] == 1
+
+
+def test_tests_of_the_simulation_stay_out_of_public_views(tmp_path):
+    from simchi.terminal import feed as F
+    cards = F.from_tests("2026-W50", "abc")
+    sim = {t["id"] for t in json.loads((R.REPORTS if hasattr(R, "REPORTS") else __import__("simchi.paths", fromlist=["REPORTS"]).REPORTS).joinpath("findings.json").read_text())["tested"]
+           if t.get("domain") == R.SIM_DOMAIN}
+    assert sim                                              # the board has such tests today
+    assert not [c for c in cards if c["id"].split("@")[0].removeprefix("test.") in sim]
+    idx = TB.build(tmp_path, offline=True, today=TODAY)
+    rows = json.loads((tmp_path / "chi" / "transit.json").read_text())
+    tests = next(p for p in rows["panels"] if p["id"] == "chi.transit.tests")
+    assert not [r for r in tests["data"]["rows"] if r["id"] in sim]
