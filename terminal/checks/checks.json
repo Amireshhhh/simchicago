@@ -1,5 +1,5 @@
 {
- "generated_utc": "2026-12-08T10:42:56.755Z",
+ "generated_utc": "2026-12-08T13:09:40.645Z",
  "limits": {
   "paint_ms": 2500,
   "bundle_gz_kb": 400,
@@ -13,9 +13,9 @@
  },
  "results": {
   "bundles_gz_kb": {
-   "terminal/chunks/explore-GKNGZIHX.js": 5.4,
-   "terminal/chunks/lab-LCXJFA6R.js": 2.9,
-   "terminal/chunks/sources-WDLI6INI.js": 1.2,
+   "terminal/chunks/explore-YMAZFA4B.js": 5.4,
+   "terminal/chunks/lab-26JVAYBF.js": 3.4,
+   "terminal/chunks/sources-6YWTNEL7.js": 1.2,
    "terminal/app.js": 5.8,
    "terminal/perf.js": 0.8,
    "terminal/chunks/webgl-device-2M353SNE.js": 0.1,
@@ -27,11 +27,11 @@
    "terminal/chunks/chunk-DUN2CNQE.js": 6.2,
    "terminal/chunks/chunk-GIKA6QXP.js": 50.6,
    "terminal/chunks/chunk-ZEIUYLPC.js": 25,
-   "terminal/chunks/map-YJHD2SKN.js": 22.2,
+   "terminal/chunks/map-BW45XLML.js": 22.2,
    "terminal/chunks/chunk-RWOKIHSS.js": 0.5,
    "terminal/chunks/chunk-5JHH4CH5.js": 1.8,
-   "terminal/chunks/chunk-C6TUPMIG.js": 3.6,
-   "terminal/chunks/chunk-WO4CRFQL.js": 1.2,
+   "terminal/chunks/chunk-KT2T7PVF.js": 3.6,
+   "terminal/chunks/chunk-FTNY6524.js": 1.2,
    "terminal/chunks/chunk-XFOYG2SV.js": 281.2,
    "terminal/chunks/duckdb-browser-MXV7SBUW.js": 51.9,
    "terminal/chunks/chunk-DCANE7XH.js": 0.4
@@ -41,25 +41,25 @@
    "app.js",
    "chunks/chunk-RWOKIHSS.js",
    "chunks/chunk-5JHH4CH5.js",
-   "chunks/chunk-C6TUPMIG.js",
-   "chunks/chunk-WO4CRFQL.js",
+   "chunks/chunk-KT2T7PVF.js",
+   "chunks/chunk-FTNY6524.js",
    "chunks/chunk-DCANE7XH.js"
   ],
   "first_useful_paint_ms": {
    "runs": [
-    985.699951171875,
-    994.10009765625,
-    996.199951171875
+    1000.800048828125,
+    1002.39990234375,
+    1012.800048828125
    ],
-   "median": 994.10009765625
+   "median": 1002.39990234375
   },
   "frame_rate_100k": {
    "points": 100000,
-   "frames": 6,
-   "median_ms": 1066.6000000000004,
-   "p95_ms": 1249.8999999999996,
+   "frames": 5,
+   "median_ms": 1500,
+   "p95_ms": 1683.2999999999993,
    "seconds": 5,
-   "median_fps": 0.9,
+   "median_fps": 0.7,
    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
    "software_renderer": true
   },
@@ -342,6 +342,6 @@
   "lab-chi-light-390: overlap: \"2026-11-13\" / \"2026-11-21\""
  ],
  "not_verified": [
-  "100k points frame rate: this browser renders WebGL in software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)); measured 0.9 fps, which says nothing about a GPU"
+  "100k points frame rate: this browser renders WebGL in software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)); measured 0.7 fps, which says nothing about a GPU"
  ]
 }
