@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import hmac
 import json
+import os
 import re
 import threading
+import time
+from collections import deque
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -24,6 +28,42 @@ app = FastAPI(title="SimChicago", version=__version__,
               description="Individual-level simulation of daily life in Chicago. All agents are synthetic.")
 _lock = threading.Lock()
 _jobs: dict = {}
+
+# ---------------------------------------------------------------- write guard (POST /scenarios, /experiments)
+# With SIMCHI_API_TOKEN set, a write needs "Authorization: Bearer <token>". Without it, writes are accepted only
+# from the loopback interface (the default `serve --host 127.0.0.1`). Each client may make at most
+# SIMCHI_API_WRITE_LIMIT writes per SIMCHI_API_WRITE_WINDOW_S seconds (default 10 per 60 s), and at most
+# SIMCHI_API_MAX_JOBS experiments may be queued or running at once (default 2).
+LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
+_hits: dict[str, deque] = {}
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+def write_guard(request: Request) -> str:
+    host = request.client.host if request.client else ""
+    token = os.environ.get("SIMCHI_API_TOKEN", "")
+    if token:
+        got = request.headers.get("authorization", "")
+        if not hmac.compare_digest(got.encode(), f"Bearer {token}".encode()):
+            raise HTTPException(401, "a valid 'Authorization: Bearer <SIMCHI_API_TOKEN>' header is required", headers={"WWW-Authenticate": "Bearer"})
+    elif host not in LOOPBACK:
+        raise HTTPException(403, "writes are accepted only from this machine unless SIMCHI_API_TOKEN is set")
+    limit, window = _env_int("SIMCHI_API_WRITE_LIMIT", 10), _env_int("SIMCHI_API_WRITE_WINDOW_S", 60)
+    now = time.monotonic()
+    with _lock:
+        q = _hits.setdefault(host, deque())
+        while q and now - q[0] >= window:
+            q.popleft()
+        if len(q) >= limit:
+            raise HTTPException(429, f"at most {limit} writes per {window} s", headers={"Retry-After": str(int(window - (now - q[0])) + 1)})
+        q.append(now)
+    return host
 
 
 def _built():
@@ -123,7 +163,7 @@ class ScenarioRequest(BaseModel):
     set: dict = Field({}, description="dotted SimConfig settings, e.g. {'wfh_multiplier': 2}")
 
 
-@app.post("/scenarios")
+@app.post("/scenarios", dependencies=[Depends(write_guard)])
 def scenario(req: ScenarioRequest):
     from simchi.experiments import make_config
     from simchi.pipeline import run
@@ -154,7 +194,7 @@ def _run_job(name, spec, workers):
         _jobs[name] = {"status": "failed", "error": f"{type(e).__name__}: {e}"}
 
 
-@app.post("/experiments", status_code=202)
+@app.post("/experiments", status_code=202, dependencies=[Depends(write_guard)])
 def experiment(req: ExperimentRequest, tasks: BackgroundTasks):
     from simchi.experiments import Experiment
     try:
@@ -163,8 +203,14 @@ def experiment(req: ExperimentRequest, tasks: BackgroundTasks):
         raise HTTPException(400, str(e)) from None
     if not RUN_ID.match(exp.name):
         raise HTTPException(400, "experiment names may only contain letters, digits, '_' and '-'")
+    with _lock:
+        active = sum(j.get("status") in ("queued", "running") for j in _jobs.values())
+        if active >= _env_int("SIMCHI_API_MAX_JOBS", 2):
+            raise HTTPException(429, "too many experiments queued or running; retry when one finishes")
+        if _jobs.get(exp.name, {}).get("status") in ("queued", "running"):
+            raise HTTPException(409, f"experiment {exp.name} is already queued or running")
+        _jobs[exp.name] = {"status": "queued"}
     tasks.add_task(_run_job, exp.name, req.spec, req.workers)
-    _jobs[exp.name] = {"status": "queued"}
     return {"experiment": exp.name, "status": "queued"}
 
 

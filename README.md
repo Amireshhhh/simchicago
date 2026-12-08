@@ -63,8 +63,8 @@ python -m simchi.cli demo        # build the city, the default week, comparison 
 python -m simchi.cli serve       # http://127.0.0.1:8000  (viewer at /, API docs at /docs)
 python -m simchi.cli validate    # all validation checks -> reports/validation.json (~8 min)
 python -m simchi.eval.ridership --replicates   # ridership validation -> reports/ridership_validation.json
-python -m pytest tests           # 143 tests
-cd viewer && npm test            # 14 tests
+python -m pytest tests           # Python suite (CI prints the count)
+cd viewer && npm test            # viewer suite
 ```
 
 The first command that needs the city builds it (about 25 s) and caches it in
@@ -118,13 +118,16 @@ takes about 25 s and a week-long run about 7 s.
 
 Over HTTP: `POST /scenarios {"name": "calm", "incident_mode": "replay", "safety_overrides": {"a": 0.05}}`
 runs one scenario; `POST /experiments {"spec": {...}}` queues an experiment (same shape as the
-TOML), and `GET /experiments/<name>` returns its results.
+TOML), and `GET /experiments/<name>` returns its results. Both POST routes are guarded: with
+`SIMCHI_API_TOKEN` set they need `Authorization: Bearer <token>`; without it they accept only requests from
+this machine. Each client may make 10 writes a minute (`SIMCHI_API_WRITE_LIMIT`, `SIMCHI_API_WRITE_WINDOW_S`)
+and at most 2 experiments run or wait at once (`SIMCHI_API_MAX_JOBS`).
 
 ## Viewer
 
 `npm run build` writes `viewer/dist/`; `python -m simchi.cli demo` writes its data
-(`run.json`, `transit.json`, `insights.json`). The viewer has four modes, switched in the top
-bar (or by URL: `#overview`, `#live`, `#insights`, `#simulate`):
+(`run.json`, `transit.json`, `insights.json`). The viewer has seven modes, switched in the top
+bar (or by URL: `#overview`, `#live`, `#map`, `#data`, `#findings`, `#insights`, `#simulate`):
 
 - **Overview**: what SimChicago does, each claim with its real number and its source (observed,
   scheduled, simulated), over a slowly orbiting 3D city; only results with a passed test.
@@ -147,6 +150,8 @@ bar (or by URL: `#overview`, `#live`, `#insights`, `#simulate`):
   prediction), and how long ago CTA reported the position. One click follows a vehicle.
 - **Data**: the City of Chicago data portal catalog with measured freshness (fresh, late,
   overdue against each dataset's declared schedule), search, and access snippets.
+- **Findings**: every pre-registered test (pass and fail), measured fact and scheduled test, from
+  `reports/findings.json` (`python -m simchi.findings`).
 - **Insights**: a dashboard of real data and validated results: CTA ridership 2024-2026,
   busiest routes and stations, every validation check with pass/fail, held-out ridership
   accuracy, the intervention ranking with 95% intervals and equity, crowding forecasts,
@@ -186,8 +191,8 @@ bunching, gaps, headway regularity and CTA-flagged delays per route and hour fro
 positions against the GTFS schedule (`reports/reliability/`); the viewer's **Layers → Bus
 reliability** colours bus routes by one of them once data are published. A simulated study
 quantifies what 5-minute polling can recover (gaps undercounted, bunching slightly overcounted;
-`docs/EVALUATION.md`). No observed reliability numbers exist yet: the polling workflow had not
-run when this was written.
+`docs/EVALUATION.md`). Archive-wide observed reliability is the pre-registered test W2; it first runs
+when the polling archive (from 2026-11-13) reaches its 8-week minimum.
 
 ## Polling archive (durable history)
 
@@ -350,3 +355,13 @@ tests/                 pytest suite
 ## License
 
 MIT, © 2026 Amirreza Eshraghi.
+
+## City Terminal, exploratory CTA findings, portable collection
+
+- `viewer/terminal/`: the City Terminal for the open-data portals of Chicago, New York City and Los Angeles
+  (`npm run build` copies it to `viewer/dist/terminal/`).
+- `python -m simchi.findings.cta --archive DIR [--download]`: exploratory CTA findings from the polling archive
+  (badge *Exploratory*, written to `build/lab/`, never public; see `docs/EVALUATION.md`, W8).
+- `simchi.collect` and `deploy/collector/`: the poller and archiver in a container writing to local disk or an
+  S3-compatible bucket, read-only alerts (`collect-watch.yml`) and the off-site backup (`backup.yml`);
+  `docs/HOSTING.md`.
