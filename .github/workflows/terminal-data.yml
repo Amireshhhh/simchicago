@@ -14,6 +14,7 @@ on:
     branches: [terminal-v1]
     paths:
       - "simchi/terminal/**"
+      - "data/terminal/**"
       - ".github/workflows/terminal-data.yml"
 
 permissions:

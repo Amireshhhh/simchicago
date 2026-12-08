@@ -411,7 +411,9 @@ def test_terms_are_only_stated_where_read():
     assert terms["chi"]["disclaimer"].endswith("being used at one's own risk.")
     assert " ".join(terms["chi"]["disclaimer"].split()[:12]) in " ".join(doc.split())
     for city in ("nyc", "la"):
-        assert terms[city]["status"] == "not_read" and "summary" not in terms[city] and "disclaimer" not in terms[city]
+        # read by the owner (2026-12-08); the build environment could not fetch them, so nothing is summarised or quoted
+        assert terms[city]["status"] == "owner_read" and terms[city]["read"] == "2026-12-08"
+        assert "summary" not in terms[city] and "disclaimer" not in terms[city] and "doc" not in terms[city]
     for o in s["others"]:
         assert o["status"] == "read" and (sources.ROOT / o["doc"]).exists()
     cta = (sources.ROOT / "docs" / "CTA_TERMS.md").read_text()

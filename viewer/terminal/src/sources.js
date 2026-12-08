@@ -5,6 +5,9 @@ import { esc } from './receipts.js';
 const a = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(text || href)}</a>`;
 
 export function termsHtml(t) {
+  if (t.status === 'owner_read') {
+    return `<p><b>Terms read by the project owner on ${esc(t.read)}.</b> No text of the terms is quoted here. Terms page: ${a(t.terms_url)}</p>`;
+  }
   if (t.status !== 'read') {
     return `<p class="terms-unread"><b>Terms not yet read by this project.</b> ${esc(t.why || '')}. Terms page: ${a(t.terms_url)}</p>`;
   }

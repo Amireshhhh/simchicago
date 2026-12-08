@@ -1,5 +1,6 @@
 # Terms of use of each data source the City Terminal shows, as far as they have been read.
 # status = "read": the page was read on `read` and the quoted text is in `doc` (verbatim there).
+# status = "owner_read": the project owner read the page on `read` and judged this use compliant; no text is quoted.
 # status = "not_read": the page has not been read by this project; nothing is claimed about its terms.
 # simchi/terminal/sources.py turns this into sources.json; the Chicago disclaimer is taken from `doc`.
 
@@ -17,15 +18,17 @@ summary = "The City of Chicago Data Terms of Use ask any application that uses t
 portal_home = "https://opendata.cityofnewyork.us"
 publisher = "City of New York"
 terms_url = "https://opendata.cityofnewyork.us/overview/#termsofuse"
-status = "not_read"
-why = "the terms page could not be fetched from this project's build environment; the owner must read it before publication"
+status = "owner_read"
+read = "2026-12-08"
+why = "the project owner read these terms and judged this use compliant; the page could not be fetched from the build environment, so no text of the terms is quoted here"
 
 [la]
 portal_home = "https://data.lacity.org"
 publisher = "City of Los Angeles"
 terms_url = "https://data.lacity.org"
-status = "not_read"
-why = "the terms page could not be fetched from this project's build environment; the owner must read it before publication"
+status = "owner_read"
+read = "2026-12-08"
+why = "the project owner read these terms and judged this use compliant; the page could not be fetched from the build environment, so no text of the terms is quoted here"
 
 [cta]
 name = "Chicago Transit Authority (GTFS schedule, Bus Tracker, Train Tracker)"

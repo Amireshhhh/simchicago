@@ -114,6 +114,10 @@ test('sources page: unread terms are said to be unread, read terms show their di
   const unread = termsHtml({ status: 'not_read', why: 'not fetched', terms_url: 'https://example.org/terms' });
   assert.match(unread, /Terms not yet read by this project/);
   assert.doesNotMatch(unread, /verbatim/);
+  const owner = termsHtml({ status: 'owner_read', read: '2026-12-08', terms_url: 'https://example.org/terms', why: 'x' });
+  assert.match(owner, /Terms read by the project owner on 2026-12-08/);
+  assert.match(owner, /No text of the terms is quoted here/);
+  assert.match(owner, /href="https:\/\/example\.org\/terms"/);
   const s = { cities: [{ city: 'chi', name: 'Chicago', portal: 'City of Chicago', domain: 'data.example.org', home: 'https://data.example.org',
     catalog_api: 'https://data.example.org/api/catalog/v1', catalog_fetched_utc: '2026-12-06T00:00:00+00:00',
     terms: { status: 'read', read: '2026-11-12', doc: 'docs/DATASETS.md', terms_url: 'https://example.org/t', summary: 'S.', disclaimer: 'Use at <own> risk.' },
