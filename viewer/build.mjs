@@ -1,6 +1,8 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, existsSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { execSync } from 'node:child_process';
 
 mkdirSync('dist/data', { recursive: true });
 await build({ entryPoints: ['src/main.js'], bundle: true, format: 'esm', target: 'es2022', minify: true, outfile: 'dist/app.js', logLevel: 'info' });
@@ -48,8 +50,16 @@ const tdata = process.env.TERMINAL_DATA || '../build/terminal';
 mkdirSync(`${T}/data/lab`, { recursive: true });
 if (existsSync(`${tdata}/index.json`)) cpSync(tdata, `${T}/data`, { recursive: true, filter: (p) => !p.endsWith('build.log') && !p.endsWith('chicago_findings.json') && !/[\/]checks([\/]|$)/.test(p) });
 else console.warn(`terminal data missing at ${tdata}: run python -m simchi.terminal build --out ${tdata}`);
-for (const [src, dst] of [['catalog.json.gz', 'catalog_chi.json.gz'], ['catalog_nyc.json.gz', 'catalog_nyc.json.gz'], ['catalog_la.json.gz', 'catalog_la.json.gz']])
-  if (existsSync(`../data/portal/${src}`)) cpSync(`../data/portal/${src}`, `${T}/data/${dst}`);
+// the pinned catalogs Explore lists, with each file's sha256 and the commit it was taken from (Explore's receipt)
+const catPins = {};
+let siteCommit = process.env.GITHUB_SHA || '';
+try { siteCommit ||= execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim(); } catch { /* not a git checkout */ }
+for (const [city, src, dst] of [['chi', 'catalog.json.gz', 'catalog_chi.json.gz'], ['nyc', 'catalog_nyc.json.gz', 'catalog_nyc.json.gz'], ['la', 'catalog_la.json.gz', 'catalog_la.json.gz']])
+  if (existsSync(`../data/portal/${src}`)) {
+    cpSync(`../data/portal/${src}`, `${T}/data/${dst}`);
+    catPins[city] = { file: `data/portal/${src}`, served: dst, sha256: createHash('sha256').update(readFileSync(`../data/portal/${src}`)).digest('hex'), commit: siteCommit };
+  }
+writeFileSync(`${T}/data/catalog_pins.json`, JSON.stringify(catPins, null, 1));
 if (existsSync('../build/lab/cta_exploratory.json')) cpSync('../build/lab/cta_exploratory.json', `${T}/data/lab/cta_exploratory.json`);
 cpSync('../reports/validation.json', `${T}/data/lab/validation.json`);
 cpSync('../reports/findings.json', `${T}/data/lab/findings.json`);

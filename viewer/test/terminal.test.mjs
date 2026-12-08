@@ -174,3 +174,18 @@ test('x labels are spaced by their width: full dates on a phone-width chart do n
   }
   assert.equal(labelStep(['Jan'], 300), 1);
 });
+
+test('the Explore catalog count has a receipt: catalog API, read time, pinned file and sha256', async () => {
+  globalThis.addEventListener ??= () => {};
+  const { catalogReceipt } = await import('../terminal/src/explore.js');
+  const { problems, receiptRows } = await import('../terminal/src/receipts.js');
+  const c = { portal: 'New York City', city: 'nyc', source: 'https://data.cityofnewyork.us/api/catalog/v1', fetched_utc: '2026-12-06T06:53:14+00:00', datasets: new Array(2425).fill({}) };
+  const r = catalogReceipt(c, { file: 'data/portal/catalog_nyc.json.gz', sha256: 'f'.repeat(64), commit: 'a'.repeat(40) });
+  assert.equal(r.title, 'New York City catalog: 2,425 datasets');
+  assert.deepEqual(problems(r), []);
+  const rows = Object.fromEntries(receiptRows(r.receipt, r.badge));
+  assert.match(rows.query, /api\/catalog\/v1/);
+  assert.match(rows.file, /data\/portal\/catalog_nyc\.json\.gz.*ffff/);
+  assert.match(rows['data as of'], /2026-12-06T06:53:14/);
+  assert.ok(problems(catalogReceipt(c, {})).includes('receipt lacks sha256'));   // no pin, no receipt
+});

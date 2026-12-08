@@ -19,6 +19,19 @@ async function gunzipJson(u) {
   return JSON.parse(await new Response(s).text());
 }
 export const catalog = (ctx, city) => (cats[city] ||= gunzipJson(ctx.url(`catalog_${city}.json.gz`)));
+const pins = (ctx) => ctx.load('catalog_pins.json');
+
+/* receipt of a city's catalog list: the portal's catalog API, when it was read, the pinned file and its sha256;
+   the freshness words (fresh, late, overdue, static) are computed by simchi.portal.catalog from each dataset's
+   declared update period */
+export function catalogReceipt(c, pin = {}) {
+  return {
+    title: `${c.portal} catalog: ${Number(c.datasets.length).toLocaleString('en-US')} datasets`,
+    badge: 'Measured',
+    receipt: { source: 'pinned', title: `${c.portal} catalog`, query: c.source, data_as_of: `catalog read ${c.fetched_utc}`,
+      file: pin.file || `catalog_${c.city}.json.gz`, sha256: pin.sha256, module: 'simchi.portal.catalog (status: fresh, late, overdue, static)', commit: pin.commit || 'not recorded in this build' },
+  };
+}
 
 export function search(datasets, q) {
   const w = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
@@ -44,7 +57,8 @@ export async function render(host, ctx, st) {
   const ds = lists.flat();
   const draw = () => {
     const res = qi.value.trim() ? search(ds, qi.value) : [...ds].sort((a, b) => (b.views_month || 0) - (a.views_month || 0));
-    qn.textContent = `${res.length.toLocaleString('en-US')} of ${ds.length.toLocaleString('en-US')} datasets${all ? ' (three cities)' : ''}`;
+    qn.innerHTML = `${res.length.toLocaleString('en-US')} of ${ds.length.toLocaleString('en-US')} datasets${all ? ' (three cities)' : ''} ${cities.map((c) => `<button data-rc="${c}" aria-label="receipt of the ${esc(NAMES[c])} catalog">receipt${all ? ' ' + c.toUpperCase() : ''}</button>`).join(' ')}`;
+    qn.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = async () => ctx.receipt(catalogReceipt(await catalog(ctx, b.dataset.rc), (await pins(ctx))[b.dataset.rc]))));
     ql.innerHTML = res.slice(0, 200).map((d) => `<li><button data-c="${d.city}" data-id="${esc(d.id)}"><span class="nm">${esc(d.name)}</span>
       <span class="mt">${d.city.toUpperCase()} · <code>${esc(d.id)}</code> · ${esc(d.category || 'no category')} · ${esc(d.status || '')}</span></button></li>`).join('');
     ql.querySelectorAll('button').forEach((b) => (b.onclick = () => ctx.go({ city: b.dataset.c, space: 'explore', ds: b.dataset.id })));
