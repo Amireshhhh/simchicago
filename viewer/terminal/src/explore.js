@@ -81,7 +81,7 @@ function dataset(host, ctx, city, d) {
     <h2 style="font-size:18px;margin:0">${esc(d.name)}</h2>
     <div class="units"><code>${esc(d.id)}</code> · ${esc(DOMAINS[city])} · ${esc(d.owner || '')} · updated ${esc((d.updated || '').slice(0, 10))} · declared: ${esc(d.declared || 'no schedule')} · status ${esc(d.status || '')}
       · <a href="https://${DOMAINS[city]}/d/${esc(d.id)}" target="_blank" rel="noopener">portal page</a></div>
-    <p style="max-width:80ch">${esc((d.description || 'The portal gives no description.').slice(0, 600))}</p>
+    <p style="max-width:80ch">${esc(plainText(d.description || 'The portal gives no description.').slice(0, 600))}</p>
     <h3 style="font-size:15px">Filters</h3><div class="chips" id="chips"></div>
     <form class="fform" id="ff"><label class="sr" for="ffc">column</label><select id="ffc">${cols.map((c) => `<option value="${esc(c.field)}">${esc(c.field)} (${esc(c.type)})</option>`).join('')}</select>
       <label class="sr" for="ffo">operator</label><select id="ffo"></select><label class="sr" for="ffv">value</label><input id="ffv" placeholder="value"><button>add filter</button><span class="ferr" id="fe" role="alert"></span></form>
@@ -196,4 +196,10 @@ function precomputed(host, ctx, city) {
       ctx.status(`DuckDB: ${rows.length} groups`);
     } catch (e) { out.innerHTML = `<p class="ferr">${esc(e.message)}</p>`; ctx.status(e.message, true); }
   };
+}
+
+/** Portal descriptions may carry HTML: shown as plain text (tags dropped, common entities decoded), then escaped. */
+export function plainText(s) {
+  const ent = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'", nbsp: ' ' };
+  return String(s).replace(/<[^>]*>/g, ' ').replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (_, e) => ent[e]).replace(/\s+/g, ' ').trim();
 }

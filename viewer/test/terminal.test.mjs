@@ -189,3 +189,20 @@ test('the Explore catalog count has a receipt: catalog API, read time, pinned fi
   assert.match(rows['data as of'], /2026-12-06T06:53:14/);
   assert.ok(problems(catalogReceipt(c, {})).includes('receipt lacks sha256'));   // no pin, no receipt
 });
+
+test('heat legend: each class shows the smallest and largest value it holds, no invented edges', async () => {
+  const { heatBins } = await import('../terminal/src/charts.js');
+  const flat = [98, 100, 438, 439, 700, 800, 1200, 1459];
+  const b = heatBins(flat);
+  // width (1459-98)/4 = 340.25: class edges 438.25, 778.5, 1118.75
+  assert.deepEqual(b.ranges, [[98, 438], [439, 700], [800, 800], [1200, 1459]]);
+  for (const v of flat) { const [lo, hi] = b.ranges[b.bin(v)]; assert.ok(lo <= v && v <= hi); }
+  assert.ok(b.ranges.flat().every(Number.isInteger));
+  assert.deepEqual(heatBins([5, 5]).ranges, [[5, 5], [null, null], [null, null], [null, null]]);
+});
+
+test('Explore shows portal descriptions as plain text', async () => {
+  const { plainText } = await import('../terminal/src/explore.js');
+  assert.equal(plainText('<b> Note: As of 5/20/2026 we added X.</b> -- Crash &amp; data'), 'Note: As of 5/20/2026 we added X. -- Crash & data');
+  assert.equal(plainText('a &lt;script&gt; b'), 'a <script> b');   // decoded, then escaped by esc() where shown
+});

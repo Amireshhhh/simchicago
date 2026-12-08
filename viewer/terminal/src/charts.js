@@ -182,6 +182,15 @@ export function hbar(host, data, { units = '', format, max = 12 } = {}) {
 }
 
 /** data {rows: [weekday names], cols: [0..23], values: [[...]]} */
+/** Four equal-width classes over [min, max]; ranges[q] = [smallest, largest] value in class q (null when empty). */
+export function heatBins(flat) {
+  const lo = Math.min(...flat), hi = Math.max(...flat);
+  const bin = (v) => (hi === lo ? 0 : Math.min(3, Math.floor(((v - lo) / (hi - lo)) * 4)));
+  const ranges = [0, 1, 2, 3].map(() => [null, null]);
+  for (const v of flat) { const r = ranges[bin(v)]; r[0] = r[0] == null ? v : Math.min(r[0], v); r[1] = r[1] == null ? v : Math.max(r[1], v); }
+  return { bin, ranges };
+}
+
 export function heat(host, data, { units = '' } = {}) {
   const { rows, cols, values } = data;
   const lw = 34, top = 14;
@@ -191,14 +200,14 @@ export function heat(host, data, { units = '' } = {}) {
   const [s] = svg(host, h);
   s.setAttribute('aria-label', `heat grid, ${units}, by weekday and hour`);
   const flat = values.flat();
-  const lo = Math.min(...flat), hi = Math.max(...flat);
+  const bins = heatBins(flat);
   const steps = ['var(--seq1)', 'var(--seq2)', 'var(--seq3)', 'var(--seq4)'];
   cols.forEach((c, j) => { if (j % 3 === 0) el('text', { class: 'lab', x: lw + j * cw + cw / 2, y: 10, 'text-anchor': 'middle' }, s).textContent = String(c).padStart(2, '0'); });
   rows.forEach((r, i) => {
     el('text', { class: 'lab', x: lw - 4, y: top + i * ch + ch * 0.7, 'text-anchor': 'end' }, s).textContent = String(r).slice(0, 3);
     cols.forEach((c, j) => {
       const v = values[i][j];
-      const k = hi === lo ? 0 : Math.min(3, Math.floor(((v - lo) / (hi - lo)) * 4));
+      const k = bins.bin(v);
       const rc = el('rect', { x: lw + j * cw + 0.5, y: top + i * ch + 0.5, width: cw - 1, height: ch - 1, fill: steps[k] }, s);
       rc.addEventListener('pointermove', (ev) => tip(`<b>${esc(r)} ${String(c).padStart(2, '0')}:00</b><br>${full(v)} <span class="units">${esc(units)}</span>`, ev));
       rc.addEventListener('pointerleave', () => tip(null));
@@ -206,8 +215,8 @@ export function heat(host, data, { units = '' } = {}) {
   });
   const lg = document.createElement('div');
   lg.className = 'lg';
-  const edges = [0, 1, 2, 3, 4].map((q) => lo + ((hi - lo) * q) / 4);
-  lg.innerHTML = steps.map((c, q) => `<i style="background:${c}"></i>${fmt(edges[q])}–${fmt(edges[q + 1])}`).join(' ') + ` <span>${esc(units)}</span>`;
+  // each class labelled with the smallest and largest value it actually holds (no invented fractional edges)
+  lg.innerHTML = bins.ranges.map(([a, b], q) => (a == null ? '' : `<i style="background:${steps[q]}"></i>${fmt(a)}${a === b ? '' : `–${fmt(b)}`}`)).filter(Boolean).join(' ') + ` <span>${esc(units)}</span>`;
   host.append(lg);
 }
 
