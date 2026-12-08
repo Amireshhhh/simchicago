@@ -43,13 +43,13 @@ function openDrawer(title, html) {
   lastFocus = document.activeElement;
   $('#drawerBody').innerHTML = `<h3>${title}</h3>${html}`;
   const d = $('#drawer');
-  d.classList.add('open'); d.setAttribute('aria-hidden', 'false');
+  d.inert = false; d.classList.add('open');
   d.querySelector('.x').focus();
 }
 function closeDrawer() {
   const d = $('#drawer');
   if (!d.classList.contains('open')) return false;
-  d.classList.remove('open'); d.setAttribute('aria-hidden', 'true');
+  d.classList.remove('open'); d.inert = true;
   lastFocus?.focus?.();
   return true;
 }

@@ -59,6 +59,15 @@ jobs:
         with:
           node-version: 22
 
+      - name: City Terminal data and basemap (branch terminal-data, written by terminal-data.yml; read only)
+        run: |
+          if git clone -q --depth 1 --branch terminal-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/td"; then
+            echo "TERMINAL_DATA=$RUNNER_TEMP/td/terminal" >> "$GITHUB_ENV"
+            echo "TERMINAL_BASEMAP=$RUNNER_TEMP/td/basemap" >> "$GITHUB_ENV"
+          else
+            echo "no terminal-data branch yet: the terminal is built without data and says so"
+          fi
+
       - name: Build and test viewer
         working-directory: viewer
         run: |

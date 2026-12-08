@@ -131,6 +131,25 @@ jobs:
           big=$(find pub "$RUNNER_TEMP/out" -type f -size +"${MAX_FILE_MB}"M -print)
           if [ -n "$big" ]; then echo "files over ${MAX_FILE_MB} MB:"; echo "$big"; exit 1; fi
           du -sh pub/basemap/* "$RUNNER_TEMP/out/terminal" || true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Browser checks (budgets, axe, layout) on the built site
+        working-directory: src/viewer
+        env:
+          TERMINAL_DATA: ${{ runner.temp }}/out/terminal
+        run: |
+          npm ci --ignore-scripts
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          export TERMINAL_BASEMAP="$GITHUB_WORKSPACE/pub/basemap"
+          npm run build
+          set +e
+          node e2e/check.mjs --only=budgets,a11y,screens
+          rc=$?
+          mkdir -p "$RUNNER_TEMP/out/terminal/checks"
+          echo "check.mjs exit code $rc" | tee "$RUNNER_TEMP/out/terminal/checks/exit.txt"
+          cp -r ../docs/screens/. "$RUNNER_TEMP/out/terminal/checks/"
       - name: Commit (append-only) and push to terminal-data
         run: |
           set -euo pipefail

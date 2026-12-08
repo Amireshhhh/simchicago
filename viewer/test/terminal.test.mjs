@@ -92,3 +92,18 @@ test('SODA run: caches per URL and surfaces the portal message', async () => {
   const bad = async () => ({ ok: false, status: 400, text: async () => '{"message":"No such column: foo"}' });
   await assert.rejects(run(u + '2', { fetchImpl: bad }), /400: No such column: foo/);
 });
+
+import { bin, inPoly, bbox } from '../terminal/src/geom.js';
+test('map helpers: square-root bins, point in polygon with holes and multipolygons', () => {
+  assert.equal(bin(0, 100), -1);
+  assert.equal(bin(100, 100), 3);
+  assert.equal(bin(1, 100), 0);       // sqrt(1)/sqrt(100) = 0.1 -> bin 0
+  assert.equal(bin(36, 100), 2);      // 0.6 * 4 = 2.4
+  const sq = { type: 'Polygon', coordinates: [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]] };
+  assert.ok(inPoly(1, 1, sq));
+  assert.ok(!inPoly(5, 5, sq));       // inside the hole
+  assert.ok(!inPoly(11, 5, sq));
+  const mp = { type: 'MultiPolygon', coordinates: [[[[20, 20], [22, 20], [22, 22], [20, 22], [20, 20]]], sq.coordinates] };
+  assert.ok(inPoly(21, 21, mp) && inPoly(1, 9, mp) && !inPoly(15, 15, mp));
+  assert.deepEqual(bbox(mp), [0, 0, 22, 22]);
+});

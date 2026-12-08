@@ -30,11 +30,12 @@ const T = 'dist/terminal';
 rmSync(T, { recursive: true, force: true });
 mkdirSync(`${T}/fonts`, { recursive: true });
 const tb = await build({
-  entryPoints: { app: 'terminal/src/main.js' }, bundle: true, splitting: true, format: 'esm', target: 'es2022', minify: true,
+  entryPoints: { app: 'terminal/src/main.js', perf: 'terminal/src/perf.js' }, bundle: true, splitting: true, format: 'esm', target: 'es2022', minify: true,
   outdir: T, chunkNames: 'chunks/[name]-[hash]', metafile: true, logLevel: 'warning', define: { 'process.env.NODE_ENV': '"production"' },
 });
 writeFileSync('dist/terminal-meta.json', JSON.stringify(tb.metafile));
 cpSync('terminal/index.html', `${T}/index.html`);
+cpSync('terminal/perf.html', `${T}/perf.html`);
 cpSync('terminal/terminal.css', `${T}/terminal.css`);
 cpSync('node_modules/maplibre-gl/dist/maplibre-gl.css', `${T}/maplibre-gl.css`);
 cpSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs', `${T}/maplibre-gl-worker.mjs`);
