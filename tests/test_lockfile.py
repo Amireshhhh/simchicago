@@ -44,3 +44,13 @@ def test_branch_ci_uses_the_same_locks():
     wf = (ROOT / ".github/workflows/ci.yml").read_text()
     assert "--require-hashes -r requirements.lock" in wf and "npm ci" in wf and "npm install" not in wf
     assert "branches-ignore: [main]" in wf and "secrets." not in wf and "contents: read" in wf
+
+
+def test_terminal_data_workflow_is_append_only_and_never_main():
+    wf = (ROOT / ".github/workflows/terminal-data.yml").read_text()
+    assert "--require-hashes -r requirements.lock" in wf
+    assert "git push origin terminal-data" in wf
+    for bad in ("--force", " -f ", "push origin main", "branches: [main]", "reset --hard", "filter-branch"):
+        assert bad not in wf, bad
+    assert "secrets.SOCRATA_APP_TOKEN" in wf and wf.count("SOCRATA_APP_TOKEN: ${{") == 1   # build step only
+    assert 'if [ -d "$d" ]; then' in wf      # a basemap date directory, once written, is kept

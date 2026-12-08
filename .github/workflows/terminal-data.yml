@@ -1,0 +1,145 @@
+name: Terminal data (live portal build, basemap extract)
+
+# Builds the City Terminal's static data from the three open-data portals (python -m simchi.terminal build)
+# and extracts a self-hosted PMTiles basemap per city from the latest Protomaps daily build, with the glyphs
+# and sprites its styles use. The output is committed on top of the orphan branch `terminal-data` (created on
+# the first run; never force-pushed, never main). Each run adds a new commit; nothing earlier is rewritten.
+# The basemap of a given Protomaps build date is written once, to basemap/<date>/, and kept.
+#
+# Socrata: an app token is sent only if the repository secret SOCRATA_APP_TOKEN exists (server side; it never
+# reaches the browser). Without it the requests are anonymous and subject to the portals' shared throttling.
+on:
+  workflow_dispatch:
+  push:
+    branches: [terminal-v1]
+    paths:
+      - "simchi/terminal/**"
+      - ".github/workflows/terminal-data.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: terminal-data
+  cancel-in-progress: false
+
+env:
+  PMTILES_VERSION: v1.31.2
+  MAXZOOM: "14"
+  # min_lon,min_lat,max_lon,max_lat: the city limits with a small margin
+  BBOX_CHI: "-87.95,41.63,-87.51,42.03"
+  BBOX_NYC: "-74.27,40.48,-73.68,40.93"
+  BBOX_LA: "-118.68,33.69,-118.14,34.35"
+  MAX_FILE_MB: "95"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: src
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install (exact versions from requirements.lock, hash-checked)
+        working-directory: src
+        run: |
+          python -m pip install --require-hashes -r requirements.lock
+          python -m pip install --no-deps -e .
+      - name: Terminal data build (live portals)
+        working-directory: src
+        env:
+          SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+        run: |
+          set -o pipefail
+          python -m simchi.terminal build --out "$RUNNER_TEMP/out/terminal" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          python - "$RUNNER_TEMP/out/terminal/index.json" <<'EOF'
+          import json, sys
+          ix = json.load(open(sys.argv[1]))
+          print("problems:", len(ix["problems"]))
+          for p in ix["problems"]:
+              print(" -", p)
+          EOF
+      - name: Basemap source (latest Protomaps daily build)
+        id: src
+        run: |
+          set -euo pipefail
+          go install "github.com/protomaps/go-pmtiles@${PMTILES_VERSION}"
+          meta=$(curl -sfL https://build-metadata.protomaps.dev/builds.json || true)
+          key=$(printf '%s' "$meta" | python3 -c 'import json,sys
+          try:
+              b=json.load(sys.stdin); ks=sorted(x["key"] for x in b if str(x.get("key","")).endswith(".pmtiles"))
+              print(ks[-1] if ks else "")
+          except Exception:
+              print("")')
+          if [ -z "$key" ]; then
+            for d in 0 1 2 3 4 5 6 7 8 9 10; do
+              k="$(date -u -d "-$d day" +%Y%m%d).pmtiles"
+              if curl -sfI "https://build.protomaps.com/$k" >/dev/null; then key=$k; break; fi
+            done
+          fi
+          test -n "$key" || { echo "no Protomaps build found"; exit 1; }
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "date=${key%.pmtiles}" >> "$GITHUB_OUTPUT"
+          echo "source: https://build.protomaps.com/$key"
+      - name: Fetch existing terminal-data branch (if any)
+        run: |
+          set -euo pipefail
+          mkdir pub && cd pub
+          git init -q
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          if git fetch -q --depth 1 origin terminal-data; then
+            git checkout -q -b terminal-data FETCH_HEAD
+          else
+            git checkout -q --orphan terminal-data
+          fi
+      - name: Extract basemap per city (once per build date)
+        run: |
+          set -euo pipefail
+          d="pub/basemap/${{ steps.src.outputs.date }}"
+          if [ -d "$d" ]; then echo "$d exists; kept as is"; exit 0; fi
+          mkdir -p "$d"
+          for c in chi nyc la; do
+            v="BBOX_${c^^}"
+            "$(go env GOPATH)/bin/go-pmtiles" extract "https://build.protomaps.com/${{ steps.src.outputs.key }}" "$d/$c.pmtiles" \
+              --bbox="${!v}" --maxzoom="$MAXZOOM"
+          done
+          git clone -q --depth 1 https://github.com/protomaps/basemaps-assets "$RUNNER_TEMP/assets"
+          mkdir -p "$d/fonts" "$d/sprites"
+          cp -r "$RUNNER_TEMP/assets/fonts/." "$d/fonts/"
+          cp -r "$RUNNER_TEMP/assets/sprites/v4" "$d/sprites/v4"
+          python3 - "$d" "${{ steps.src.outputs.key }}" "$(git -C "$RUNNER_TEMP/assets" rev-parse HEAD)" <<'EOF'
+          import hashlib, json, os, sys
+          d, key, assets = sys.argv[1:4]
+          files = {}
+          for root, _, fs in os.walk(d):
+              for f in fs:
+                  p = os.path.join(root, f)
+                  files[os.path.relpath(p, d)] = {"bytes": os.path.getsize(p), "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()}
+          json.dump({"source": f"https://build.protomaps.com/{key}", "maxzoom": int(os.environ["MAXZOOM"]),
+                     "bbox": {c: os.environ[f"BBOX_{c.upper()}"] for c in ("chi", "nyc", "la")},
+                     "assets": {"repo": "https://github.com/protomaps/basemaps-assets", "commit": assets,
+                                "fonts_license": "SIL Open Font License (fonts/OFL.txt)", "sprites_license": "MIT (derived from tangrams/icons)"},
+                     "attribution": "Protomaps; data © OpenStreetMap contributors (ODbL)", "files": files},
+                    open(os.path.join(d, "manifest.json"), "w"), indent=1, sort_keys=True)
+          EOF
+      - name: Size check (no file over the git host limit)
+        run: |
+          set -euo pipefail
+          big=$(find pub "$RUNNER_TEMP/out" -type f -size +"${MAX_FILE_MB}"M -print)
+          if [ -n "$big" ]; then echo "files over ${MAX_FILE_MB} MB:"; echo "$big"; exit 1; fi
+          du -sh pub/basemap/* "$RUNNER_TEMP/out/terminal" || true
+      - name: Commit (append-only) and push to terminal-data
+        run: |
+          set -euo pipefail
+          rm -rf pub/terminal
+          cp -r "$RUNNER_TEMP/out/terminal" pub/terminal
+          cp "$RUNNER_TEMP/build.log" pub/terminal/build.log
+          cd pub
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "terminal data from ${GITHUB_SHA::12}; basemap ${{ steps.src.outputs.date }}" || { echo "no change"; exit 0; }
+          git push origin terminal-data
