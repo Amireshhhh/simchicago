@@ -1,1 +1,1 @@
-check.mjs exit code 1
+check.mjs exit code 0
