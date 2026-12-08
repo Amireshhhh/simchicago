@@ -1,5 +1,5 @@
 // City Terminal shell: top bar, command bar, ticker, router, keys, inspector drawer, status line, themes.
-// Board is in this bundle; Map, Explore and Lab are separate chunks loaded when first opened.
+// Board is in this bundle; Map, Explore, Lab and Sources are separate chunks loaded when first opened.
 import { parse, suggest, HELP, CITIES, SPACES, BOARDS, CommandError } from './command.js';
 import { format, parseHash } from './route.js';
 import { esc, receiptRows, badgeHtml } from './receipts.js';
@@ -7,7 +7,7 @@ import { renderBoard, renderFeed, BOARD_NAMES, store } from './board.js';
 import { fmt, pct } from './charts.js';
 
 const CITY_NAME = { chi: 'Chicago', nyc: 'New York City', la: 'Los Angeles' };
-const SPACE_NAME = { board: 'Board', map: 'Map', explore: 'Explore', lab: 'Lab' };
+const SPACE_NAME = { board: 'Board', map: 'Map', explore: 'Explore', lab: 'Lab', sources: 'Sources' };
 const $ = (s) => document.querySelector(s);
 const DATA = new URL('data/', location.href);
 const cache = new Map();
@@ -148,7 +148,7 @@ addEventListener('keydown', (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
   if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) { e.preventDefault(); cmd.focus(); cmd.select(); return; }
   if (e.key === 'Escape') { if (closeDrawer()) return; }
-  if (e.altKey && /^Digit[1-4]$/.test(e.code)) {
+  if (e.altKey && /^Digit[1-5]$/.test(e.code)) {
     e.preventDefault();
     const n = +e.code.slice(5);
     if (e.shiftKey) { if (n <= 3) ctx.go({ ...keepFor(state.space), city: CITIES[n - 1] }); }
@@ -174,7 +174,7 @@ addEventListener('keydown', (e) => {
 
 /* ---------- spaces ---------- */
 const chunks = {};
-const LOADERS = { map: () => import('./map.js'), explore: () => import('./explore.js'), lab: () => import('./lab.js') };
+const LOADERS = { map: () => import('./map.js'), explore: () => import('./explore.js'), lab: () => import('./lab.js'), sources: () => import('./sources.js') };
 const lazy = (name) => (chunks[name] ||= LOADERS[name]());
 let teardown = null;
 

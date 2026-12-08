@@ -372,3 +372,58 @@ def test_tests_of_the_simulation_stay_out_of_public_views(tmp_path):
     rows = json.loads((tmp_path / "chi" / "transit.json").read_text())
     tests = next(p for p in rows["panels"] if p["id"] == "chi.transit.tests")
     assert not [r for r in tests["data"]["rows"] if r["id"] in sim]
+
+
+# ---------------------------------------------------------------- sources and terms page
+def _sources():
+    from simchi.terminal import sources
+    ctx = B.Ctx(today=date(2026, 12, 8), sha="t", request=None, offline=True)
+    return sources, sources.build(ctx)
+
+
+def test_sources_list_every_dataset_the_terminal_queries():
+    sources, s = _sources()
+    by_city = {c["city"]: {d["id"]: d for d in c["datasets"]} for c in s["cities"]}
+    for city in ("chi", "nyc", "la"):
+        for table in (B.STREETS, B.SERVICES, B.PERMITS):
+            ds = (table.get(city) or {}).get("ds")
+            if ds:
+                assert ds in by_city[city], (city, ds)
+        for (c, _), spec in maplayers.AREAS.items():
+            if c == city:
+                assert spec[0] in by_city[city]
+        for (c, _), (ds, *_r) in geo.LAYERS.items():
+            if c == city:
+                assert ds in by_city[city]
+        for d in by_city[city].values():
+            assert d["in_catalog"] and d["name"], (city, d["id"])   # name and agency come from the pinned catalog
+            assert d["link"].startswith("https://")
+    assert {"jyb9-n7fm", "5neh-572f"} <= set(by_city["chi"])
+
+
+def test_terms_are_only_stated_where_read():
+    sources, s = _sources()
+    terms = {c["city"]: c["terms"] for c in s["cities"]}
+    # the Chicago disclaimer is the verbatim quote in docs/DATASETS.md, copied by code, not retyped
+    doc = (sources.ROOT / "docs" / "DATASETS.md").read_text()
+    assert terms["chi"]["status"] == "read"
+    assert terms["chi"]["disclaimer"].startswith("This site provides applications using data that has been modified")
+    assert terms["chi"]["disclaimer"].endswith("being used at one's own risk.")
+    assert " ".join(terms["chi"]["disclaimer"].split()[:12]) in " ".join(doc.split())
+    for city in ("nyc", "la"):
+        assert terms[city]["status"] == "not_read" and "summary" not in terms[city] and "disclaimer" not in terms[city]
+    for o in s["others"]:
+        assert o["status"] == "read" and (sources.ROOT / o["doc"]).exists()
+    cta = (sources.ROOT / "docs" / "CTA_TERMS.md").read_text()
+    assert "must not express or imply any affiliation" in cta
+    assert "must visibly attribute © OpenStreetMap" in (sources.ROOT / "docs" / "TERMINAL_DESIGN.md").read_text()
+
+
+def test_build_writes_sources_json(tmp_path, monkeypatch):
+    from simchi.terminal import sources
+    monkeypatch.setattr(TB.B, "build_board", lambda ctx, city, board: {"city": city, "board": board, "title": board, "panels": []})
+    monkeypatch.setattr(TB.maplayers, "cta_routes", lambda ctx: (_ for _ in ()).throw(RuntimeError("offline")))
+    TB.build(tmp_path, offline=True, today=date(2026, 12, 8))
+    s = json.loads((tmp_path / "sources.json").read_text())
+    assert [c["city"] for c in s["cities"]] == ["chi", "nyc", "la"]
+    assert sources.TERMS.exists()

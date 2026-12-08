@@ -2,7 +2,7 @@
 // The state is what the URL holds (route.js formats it), so every command yields a shareable address.
 
 export const CITIES = ['chi', 'nyc', 'la'];
-export const SPACES = ['board', 'map', 'explore', 'lab'];
+export const SPACES = ['board', 'map', 'explore', 'lab', 'sources'];
 export const BOARDS = ['streets', 'services', 'permits', 'transit', 'supply'];
 export const MAP_MODES = ['hex', 'choropleth', 'points', 'cluster'];
 export const MAP_LAYERS = ['crashes', '311', 'permits', 'routes', 'live'];
@@ -16,6 +16,7 @@ export const HELP = [
   ['ds <id>', 'Explore: open dataset <id> of the current city'],
   ['ds search <words>', 'Explore: search the catalogs of the three cities'],
   ['find <topic>', 'findings feed filtered by topic'],
+  ['sources', 'the portals and datasets behind every number, and their terms of use'],
   ['help', 'this list'],
 ];
 

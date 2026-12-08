@@ -189,3 +189,13 @@ dl.rc dt { color: var(--ink2); } dl.rc dd { margin: 0; overflow-wrap: anywhere; 
   .status { flex-wrap: wrap; white-space: normal; }
   .clock { display: none; }
 }
+
+/* Sources space */
+.sources { display: flex; flex-direction: column; gap: 12px; max-width: 1100px; }
+.sources > p { margin: 0; color: var(--ink2); }
+.panel.src { padding: 12px 14px; overflow: visible; }
+.panel.src h2 { font-size: 15px; margin: 0 0 6px; }
+.panel.src p { margin: 4px 0; }
+.panel.src table.t th { cursor: default; position: static; }
+.disclaimer { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--line); color: var(--ink); }
+.terms-unread b { color: var(--ink); }

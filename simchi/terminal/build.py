@@ -1,7 +1,7 @@
 """python -m simchi.terminal build --out DIR [--offline] [--cities chi,nyc,la] [--no-map]
 
 Writes DIR/index.json (what was built, every problem), DIR/<city>/<board>.json, DIR/<city>/map/*, DIR/geo/*,
-DIR/feed.json, DIR/frame.json and DIR/geo_hashes.json (observed boundary hashes, for pinning). Exits 1 if any
+DIR/feed.json, DIR/frame.json, DIR/sources.json (data sources and terms) and DIR/geo_hashes.json (observed boundary hashes, for pinning). Exits 1 if any
 public item lacks a receipt, carries a badge other than the five, shows Exploratory, or uses causal wording
 without a passed causal test.
 """
@@ -14,7 +14,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from . import boards as B
-from . import feed, geo, maplayers
+from . import feed, geo, maplayers, sources
 from . import receipts as R
 
 
@@ -54,6 +54,7 @@ def build(out: Path, cities=("chi", "nyc", "la"), offline=False, with_map=True, 
         except Exception as e:
             index["problems"].append(f"chi cta_routes not built: {type(e).__name__}: {e}")
     _dump(out / "frame.json", maplayers.frame_params())
+    _dump(out / "sources.json", sources.build(ctx, cities))
     wk = feed.week_label(today)
     cards = feed.from_boards(all_boards, wk) + feed.from_tests(wk, ctx.sha)
     for cd in cards:

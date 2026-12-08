@@ -358,7 +358,7 @@ MIT, © 2026 Amirreza Eshraghi.
 
 ## City Terminal, exploratory CTA findings, portable collection
 
-- **City Terminal** (`viewer/terminal/`, design in `docs/TERMINAL_DESIGN.md`): four spaces for the open-data
+- **City Terminal** (`viewer/terminal/`, design in `docs/TERMINAL_DESIGN.md`): four spaces and a Sources page for the open-data
   portals of Chicago, New York City and Los Angeles. Board (five boards per city, findings feed, compare mode),
   Map (MapLibre + self-hosted Protomaps PMTiles basemap + deck.gl layers), Explore (every dataset, typed filters,
   live anonymous SODA queries, DuckDB-WASM over the build's Parquet tables), Lab (the simulation, exploratory CTA

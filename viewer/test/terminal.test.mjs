@@ -19,7 +19,8 @@ test('every command of the grammar table', () => {
   assert.deepEqual(parse('ds search traffic crashes', { ...S, city: 'nyc' }).state, { city: 'nyc', space: 'explore', q: 'traffic crashes' });
   assert.deepEqual(parse('find crashes', S).state, { city: 'chi', space: 'board', board: 'feed', q: 'crashes' });
   assert.equal(parse('help', S).help, true);
-  assert.equal(HELP.length, 9);
+  assert.deepEqual(parse('sources', S).state, { city: 'chi', space: 'sources' });
+  assert.equal(HELP.length, 10);
 });
 
 test('malformed commands are refused with a message; unknown text searches the catalog', () => {
@@ -32,7 +33,7 @@ test('malformed commands are refused with a message; unknown text searches the c
 
 test('every command state survives the URL round trip', () => {
   for (const c of ['nyc', 'compare chi nyc', 'map crashes 2024..2025 hex', 'map 311 rodents ward', 'route 66 gaps 30d', 'ds 85ca-t3if',
-    'ds search traffic crashes', 'find crashes', 'permits', 'lab']) {
+    'ds search traffic crashes', 'find crashes', 'permits', 'lab', 'sources']) {
     const st = Object.fromEntries(Object.entries(parse(c, S).state).filter(([, v]) => v !== undefined));
     const back = parseHash(format(st));
     for (const [k, v] of Object.entries(st)) assert.equal(back[k], v, `${c}: ${k}`);
@@ -106,4 +107,24 @@ test('map helpers: square-root bins, point in polygon with holes and multipolygo
   const mp = { type: 'MultiPolygon', coordinates: [[[[20, 20], [22, 20], [22, 22], [20, 22], [20, 20]]], sq.coordinates] };
   assert.ok(inPoly(21, 21, mp) && inPoly(1, 9, mp) && !inPoly(15, 15, mp));
   assert.deepEqual(bbox(mp), [0, 0, 22, 22]);
+});
+
+test('sources page: unread terms are said to be unread, read terms show their disclaimer, every dataset is linked', async () => {
+  const { sourcesHtml, termsHtml } = await import('../terminal/src/sources.js');
+  const unread = termsHtml({ status: 'not_read', why: 'not fetched', terms_url: 'https://example.org/terms' });
+  assert.match(unread, /Terms not yet read by this project/);
+  assert.doesNotMatch(unread, /verbatim/);
+  const s = { cities: [{ city: 'chi', name: 'Chicago', portal: 'City of Chicago', domain: 'data.example.org', home: 'https://data.example.org',
+    catalog_api: 'https://data.example.org/api/catalog/v1', catalog_fetched_utc: '2026-12-06T00:00:00+00:00',
+    terms: { status: 'read', read: '2026-11-12', doc: 'docs/DATASETS.md', terms_url: 'https://example.org/t', summary: 'S.', disclaimer: 'Use at <own> risk.' },
+    datasets: [{ id: 'abcd-1234', name: 'Crashes', owner: null, link: 'https://data.example.org/d/abcd-1234', uses: ['a', 'b'] }] }],
+    others: [{ name: 'Transit agency', home: 'https://t.example.org', credit: 'Data provided by T', status: 'read', read: '2026-11-12', doc: 'd', terms_url: 'https://t.example.org/t', summary: 'T.' }] };
+  const h = sourcesHtml(s, 'chi');
+  assert.match(h, /Use at &lt;own&gt; risk\./);
+  assert.match(h, /href="https:\/\/data\.example\.org\/d\/abcd-1234"/);
+  assert.match(h, /not stated in the catalog/);
+  assert.match(h, /not affiliated with/);
+  assert.match(h, /Data provided by T/);
+  assert.equal(parse('sources', S).state.space, 'sources');
+  assert.equal(parseHash(format({ city: 'la', space: 'sources' })).space, 'sources');
 });

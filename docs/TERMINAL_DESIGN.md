@@ -21,7 +21,8 @@ Rules every screen obeys:
 
 ## 2. Information architecture
 
-Four spaces, switched by tabs, `Alt+1..4`, or the command bar. The city is a second, independent selector
+Four working spaces (Board, Map, Explore, Lab) and a Sources page (every portal and dataset used, and each source's
+terms of use as far as they were read: `data/terminal/terms.toml`), switched by tabs, `Alt+1..5`, or the command bar. The city is a second, independent selector
 (CHI, NYC, LA) shown in the top bar.
 
 | space | job | content |
@@ -51,6 +52,7 @@ Opened with `/` or `Ctrl+K` (`Cmd+K` on macOS). Grammar (case-insensitive; `..` 
 | `ds <id>` | Explore: open dataset `<id>` of the current city (`abcd-1234`) |
 | `ds search <words>` | Explore: catalog search across the three cities |
 | `find <topic>` | findings feed filtered by topic |
+| `sources` | Sources: the portals and datasets behind every number, and their terms of use |
 | `help` | the command list |
 
 Unknown input falls back to `ds search`. Every state is a URL (`#/<city>/<space>/...?...`): copy the address
@@ -175,6 +177,14 @@ map (split view: the selected period and the period of the same length before it
   contributors", linked to https://www.openstreetmap.org/copyright, always visible and never collapsed behind a button; the OSMF attribution guideline could not be read from the build environment on 2026-12-08, so this wording must be checked against it before launch), served from the site itself through the `pmtiles://` protocol; glyphs
   self-hosted. Pinned by sha256 in the same manifest. Where no extract is available the map draws the city's
   street centerlines from the repository (Chicago) and says so.
+- **Basemap licence (read 2026-12-08 from https://github.com/protomaps/basemaps, README section
+  "Licensing and Attribution Guidelines", verbatim):** "The tilesets that power the Protomaps basemap are Produced
+  Works of the OpenStreetMap dataset under the Open Database License. Web maps and native apps that use this
+  Produced Work must visibly attribute © OpenStreetMap - for example, in the corner of the map display." and "If you
+  distribute a modified “fork” of these basemap styles or tilesets, or provide a tiles API based on them, you must
+  name your product or service something different from Protomaps. Free and unmodified redistributions of tiles and
+  styles are permitted to use the name." The terminal serves unmodified per-city extracts and shows the
+  attribution in the corner of every map.
 
 ## 9. Performance budgets (checked in CI with Playwright)
 
