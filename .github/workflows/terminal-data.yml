@@ -137,7 +137,8 @@ jobs:
       - name: Size check (no file over the git host limit)
         run: |
           set -euo pipefail
-          big=$(find pub "$RUNNER_TEMP/out" -type f -size +"${MAX_FILE_MB}"M -print)
+          # files that will be committed; pub/.git is the clone's own object store, never pushed as files
+          big=$(find pub "$RUNNER_TEMP/out" -name .git -prune -o -type f -size +"${MAX_FILE_MB}"M -print)
           if [ -n "$big" ]; then echo "files over ${MAX_FILE_MB} MB:"; echo "$big"; exit 1; fi
           du -sh pub/basemap/* "$RUNNER_TEMP/out/terminal" || true
       - uses: actions/setup-node@v7
