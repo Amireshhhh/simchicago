@@ -38,3 +38,9 @@ def test_pages_ci_installs_from_the_lock_and_uses_npm_ci():
     wf = (ROOT / ".github/workflows/pages.yml").read_text()
     assert "--require-hashes -r requirements.lock" in wf
     assert "npm ci" in wf and "npm install" not in wf
+
+
+def test_branch_ci_uses_the_same_locks():
+    wf = (ROOT / ".github/workflows/ci.yml").read_text()
+    assert "--require-hashes -r requirements.lock" in wf and "npm ci" in wf and "npm install" not in wf
+    assert "branches-ignore: [main]" in wf and "secrets." not in wf and "contents: read" in wf
