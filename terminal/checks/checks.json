@@ -1,0 +1,425 @@
+{
+ "generated_utc": "2026-12-08T05:04:43.045Z",
+ "limits": {
+  "paint_ms": 2500,
+  "bundle_gz_kb": 400,
+  "frame_ms": 16.666666666666668
+ },
+ "fast4g": {
+  "offline": false,
+  "latency": 165,
+  "downloadThroughput": 1012500,
+  "uploadThroughput": 168750
+ },
+ "results": {
+  "bundles_gz_kb": {
+   "terminal/chunks/explore-SCNSRPB5.js": 5.4,
+   "terminal/chunks/lab-6FNKVEH6.js": 2.9,
+   "terminal/chunks/sources-FZQSEZUA.js": 1.2,
+   "terminal/app.js": 5.8,
+   "terminal/perf.js": 0.8,
+   "terminal/chunks/webgl-device-2M353SNE.js": 0.1,
+   "terminal/chunks/webgl-INDD57Z4.js": 6.5,
+   "terminal/chunks/webgpu-JF7TDZLO.js": 0.2,
+   "terminal/chunks/deckparts-Z3RE6CWJ.js": 0.2,
+   "terminal/chunks/chunk-QXR4NV3U.js": 228.4,
+   "terminal/chunks/chunk-XGSNXHXS.js": 29.1,
+   "terminal/chunks/chunk-DUN2CNQE.js": 6.2,
+   "terminal/chunks/chunk-GIKA6QXP.js": 50.6,
+   "terminal/chunks/chunk-ZEIUYLPC.js": 25,
+   "terminal/chunks/map-BDGFFNDZ.js": 22.2,
+   "terminal/chunks/chunk-RWOKIHSS.js": 0.5,
+   "terminal/chunks/chunk-5JHH4CH5.js": 1.8,
+   "terminal/chunks/chunk-D6MLJ7T2.js": 3.5,
+   "terminal/chunks/chunk-WO4CRFQL.js": 1.2,
+   "terminal/chunks/chunk-XFOYG2SV.js": 281.2,
+   "terminal/chunks/duckdb-browser-MXV7SBUW.js": 51.9,
+   "terminal/chunks/chunk-DCANE7XH.js": 0.4
+  },
+  "three_in_terminal_bundles": [],
+  "first_load_js": [
+   "app.js",
+   "chunks/chunk-RWOKIHSS.js",
+   "chunks/chunk-5JHH4CH5.js",
+   "chunks/chunk-D6MLJ7T2.js",
+   "chunks/chunk-WO4CRFQL.js",
+   "chunks/chunk-DCANE7XH.js"
+  ],
+  "first_useful_paint_ms": {
+   "runs": [
+    992.39990234375,
+    993.60009765625,
+    996.199951171875
+   ],
+   "median": 993.60009765625
+  },
+  "frame_rate_100k": {
+   "points": 100000,
+   "frames": 5,
+   "median_ms": 1466.7000000000003,
+   "p95_ms": 1499.8999999999996,
+   "seconds": 5,
+   "median_fps": 0.7,
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "software_renderer": true
+  },
+  "simulation_requests_per_view": {
+   "#/chi/board/streets": 0,
+   "#/chi/map": 0,
+   "#/chi/explore": 0,
+   "#/chi/lab": 0,
+   "#/chi/lab?view=sim": 1
+  },
+  "axe": {
+   "board-dark": [
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "nodes": 1,
+     "sample": [
+      "button[data-rc=\"chi.streets.monthly\"]"
+     ]
+    },
+    {
+     "id": "scrollable-region-focusable",
+     "impact": "serious",
+     "nodes": 1,
+     "sample": [
+      "article[data-id=\"chi.streets.monthly\"] > .pb"
+     ]
+    }
+   ],
+   "board-supply-dark": [],
+   "feed-dark": [],
+   "compare-dark": [
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "nodes": 2,
+     "sample": [
+      "button[data-rc=\"chi.streets.monthly\"]"
+     ]
+    },
+    {
+     "id": "scrollable-region-focusable",
+     "impact": "serious",
+     "nodes": 2,
+     "sample": [
+      "article[data-id=\"chi.streets.monthly\"] > .pb"
+     ]
+    }
+   ],
+   "map-dark": [],
+   "explore-dark": [],
+   "explore-ds-dark": [],
+   "lab-dark": [],
+   "lab-gaps-dark": [],
+   "lab-sim-dark": [],
+   "sources-dark": [],
+   "board-light": [
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "nodes": 1,
+     "sample": [
+      "button[data-rc=\"chi.streets.monthly\"]"
+     ]
+    },
+    {
+     "id": "scrollable-region-focusable",
+     "impact": "serious",
+     "nodes": 1,
+     "sample": [
+      "article[data-id=\"chi.streets.monthly\"] > .pb"
+     ]
+    }
+   ],
+   "board-supply-light": [],
+   "feed-light": [],
+   "compare-light": [
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "nodes": 2,
+     "sample": [
+      "button[data-rc=\"chi.streets.monthly\"]"
+     ]
+    },
+    {
+     "id": "scrollable-region-focusable",
+     "impact": "serious",
+     "nodes": 2,
+     "sample": [
+      "article[data-id=\"chi.streets.monthly\"] > .pb"
+     ]
+    }
+   ],
+   "map-light": [],
+   "explore-light": [],
+   "explore-ds-light": [],
+   "lab-light": [],
+   "lab-gaps-light": [],
+   "lab-sim-light": [],
+   "sources-light": []
+  },
+  "screens": {
+   "board-chi-dark-1440": {
+    "file": "docs/screens/board-chi-dark-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "board-nyc-dark-1440": {
+    "file": "docs/screens/board-nyc-dark-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "board-la-dark-1440": {
+    "file": "docs/screens/board-la-dark-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "compare-chi-dark-1440": {
+    "file": "docs/screens/compare-chi-dark-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "feed-chi-dark-1440": {
+    "file": "docs/screens/feed-chi-dark-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "map-chi-dark-1440": {
+    "file": "docs/screens/map-chi-dark-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "map-nyc-dark-1440": {
+    "file": "docs/screens/map-nyc-dark-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "explore-chi-dark-1440": {
+    "file": "docs/screens/explore-chi-dark-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "lab-chi-dark-1440": {
+    "file": "docs/screens/lab-chi-dark-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "sources-chi-dark-1440": {
+    "file": "docs/screens/sources-chi-dark-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "board-chi-dark-390": {
+    "file": "docs/screens/board-chi-dark-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "board-nyc-dark-390": {
+    "file": "docs/screens/board-nyc-dark-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "board-la-dark-390": {
+    "file": "docs/screens/board-la-dark-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "compare-chi-dark-390": {
+    "file": "docs/screens/compare-chi-dark-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "feed-chi-dark-390": {
+    "file": "docs/screens/feed-chi-dark-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "map-chi-dark-390": {
+    "file": "docs/screens/map-chi-dark-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "map-nyc-dark-390": {
+    "file": "docs/screens/map-nyc-dark-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "explore-chi-dark-390": {
+    "file": "docs/screens/explore-chi-dark-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "lab-chi-dark-390": {
+    "file": "docs/screens/lab-chi-dark-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "sources-chi-dark-390": {
+    "file": "docs/screens/sources-chi-dark-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "board-chi-light-1440": {
+    "file": "docs/screens/board-chi-light-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "board-nyc-light-1440": {
+    "file": "docs/screens/board-nyc-light-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "board-la-light-1440": {
+    "file": "docs/screens/board-la-light-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "compare-chi-light-1440": {
+    "file": "docs/screens/compare-chi-light-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "feed-chi-light-1440": {
+    "file": "docs/screens/feed-chi-light-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "map-chi-light-1440": {
+    "file": "docs/screens/map-chi-light-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "map-nyc-light-1440": {
+    "file": "docs/screens/map-nyc-light-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "explore-chi-light-1440": {
+    "file": "docs/screens/explore-chi-light-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "lab-chi-light-1440": {
+    "file": "docs/screens/lab-chi-light-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "sources-chi-light-1440": {
+    "file": "docs/screens/sources-chi-light-1440.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "board-chi-light-390": {
+    "file": "docs/screens/board-chi-light-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "board-nyc-light-390": {
+    "file": "docs/screens/board-nyc-light-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "board-la-light-390": {
+    "file": "docs/screens/board-la-light-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "compare-chi-light-390": {
+    "file": "docs/screens/compare-chi-light-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "feed-chi-light-390": {
+    "file": "docs/screens/feed-chi-light-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "map-chi-light-390": {
+    "file": "docs/screens/map-chi-light-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "map-nyc-light-390": {
+    "file": "docs/screens/map-nyc-light-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "explore-chi-light-390": {
+    "file": "docs/screens/explore-chi-light-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "lab-chi-light-390": {
+    "file": "docs/screens/lab-chi-light-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   },
+   "sources-chi-light-390": {
+    "file": "docs/screens/sources-chi-light-390.png",
+    "console_errors": [],
+    "simulation_frame_errors": [],
+    "layout": []
+   }
+  }
+ },
+ "failures": [
+  "axe board dark: label-content-name-mismatch (1) [\"button[data-rc=\\\"chi.streets.monthly\\\"]\"]",
+  "axe board dark: scrollable-region-focusable (1) [\"article[data-id=\\\"chi.streets.monthly\\\"] > .pb\"]",
+  "axe compare dark: label-content-name-mismatch (2) [\"button[data-rc=\\\"chi.streets.monthly\\\"]\"]",
+  "axe compare dark: scrollable-region-focusable (2) [\"article[data-id=\\\"chi.streets.monthly\\\"] > .pb\"]",
+  "axe board light: label-content-name-mismatch (1) [\"button[data-rc=\\\"chi.streets.monthly\\\"]\"]",
+  "axe board light: scrollable-region-focusable (1) [\"article[data-id=\\\"chi.streets.monthly\\\"] > .pb\"]",
+  "axe compare light: label-content-name-mismatch (2) [\"button[data-rc=\\\"chi.streets.monthly\\\"]\"]",
+  "axe compare light: scrollable-region-focusable (2) [\"article[data-id=\\\"chi.streets.monthly\\\"] > .pb\"]",
+  "lab-chi-dark-1440: console HTTP 404 http://127.0.0.1:44673/terminal/data/lab/cta_exploratory.json",
+  "lab-chi-dark-390: console HTTP 404 http://127.0.0.1:44673/terminal/data/lab/cta_exploratory.json",
+  "lab-chi-light-1440: console HTTP 404 http://127.0.0.1:44673/terminal/data/lab/cta_exploratory.json",
+  "lab-chi-light-390: console HTTP 404 http://127.0.0.1:44673/terminal/data/lab/cta_exploratory.json"
+ ],
+ "not_verified": [
+  "100k points frame rate: this browser renders WebGL in software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)); measured 0.7 fps, which says nothing about a GPU"
+ ]
+}
