@@ -1,0 +1,311 @@
+"""simchi.terminal on constructed data: SODA adapter, exact statistics, receipts and wording, boards, map layers,
+boundaries and the offline build."""
+import gzip
+import io
+import json
+import math
+from datetime import date
+
+import pytest
+
+from simchi.paths import DATA
+from simchi.terminal import boards as B
+from simchi.terminal import build as TB
+from simchi.terminal import feed, geo, maplayers
+from simchi.terminal import receipts as R
+from simchi.terminal import soda
+from simchi.terminal import stats as S
+
+TODAY = date(2026, 12, 8)
+
+
+# ---------------------------------------------------------------- SODA adapter
+def test_typed_filters_reject_bad_values():
+    F = soda.Filter
+    assert soda.where([F("injuries_fatal", "Number", ">", "2")]) == "injuries_fatal > 2"
+    assert soda.where([F("x", "Number", "<=", 2.5)]) == "x <= 2.5"
+    for bad in ["abc", "", None, "nan", "inf", float("nan"), True]:
+        with pytest.raises(soda.FilterError):
+            soda.where([F("x", "Number", "=", bad)])
+    assert soda.where([F("crash_date", "Calendar date", ">=", "2024-01-01")]) == "crash_date >= '2024-01-01T00:00:00'"
+    with pytest.raises(soda.FilterError):
+        soda.where([F("crash_date", "Calendar date", ">=", "01/02/2024")])
+    with pytest.raises(soda.FilterError):
+        soda.where([F("x; drop", "Text", "=", "a")])
+    with pytest.raises(soda.FilterError):
+        soda.where([F("x", "Text", ">", "a")])
+    assert soda.where([F("sr_type", "Text", "contains", "rat's")]) == "upper(sr_type) like '%RAT''S%'"
+    assert soda.where([F("closed_date", "Calendar date", "null")]) == "closed_date IS NULL"
+
+
+def test_query_url_and_token_header(monkeypatch):
+    u = soda.query_url("data.cityofchicago.org", "85ca-t3if", {"$select": "count(*)", "where": "a > 1"})
+    assert u.startswith("https://data.cityofchicago.org/resource/85ca-t3if.json?") and "%24where=a%20%3E%201" in u
+    with pytest.raises(ValueError):
+        soda.query_url("evil.example.com", "85ca-t3if", {})
+    with pytest.raises(ValueError):
+        soda.query_url("data.cityofchicago.org", "../x", {})
+    seen = {}
+
+    class Resp(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    def urlopen(req, timeout=0):
+        seen["url"], seen["hdr"] = req.full_url, dict(req.header_items())
+        return Resp(b'[{"n":"3"}]')
+    monkeypatch.setattr(soda.urllib.request, "urlopen", urlopen)
+    monkeypatch.setenv("SOCRATA_APP_TOKEN", "tok123")
+    r = soda.fetch("data.cityofnewyork.us", "h9gi-nx95", {"$select": "count(*)"})
+    assert seen["hdr"]["X-app-token"] == "tok123" and "tok123" not in seen["url"] and "tok123" not in json.dumps(r)
+    assert r["rows"] == [{"n": "3"}] and len(r["sha256"]) == 64
+
+
+def test_fetch_retries_then_pages(monkeypatch):
+    monkeypatch.setattr(soda.time, "sleep", lambda s: None)
+    calls = []
+
+    class E(Exception):
+        code = 503
+
+    def req(url):
+        calls.append(url)
+        if len(calls) == 1:
+            raise E()
+        off = int(url.split("%24offset=")[1].split("&")[0]) if "%24offset=" in url else 0
+        return json.dumps([{"i": off + k} for k in range(2 if off < 4 else 1)]).encode()
+    r = soda.fetch_all("data.lacity.org", "pi9x-tg5x", {"$order": ":id"}, page=2, request=req)
+    assert [x["i"] for x in r["rows"]] == [0, 1, 2, 3, 4] and r["pages"] == 3
+    with pytest.raises(ValueError):
+        soda.fetch_all("data.lacity.org", "pi9x-tg5x", {}, request=req)
+
+    class E4(Exception):
+        code = 400
+    n = []
+
+    def bad(url):
+        n.append(1)
+        raise E4()
+    with pytest.raises(E4):
+        soda.fetch("data.lacity.org", "pi9x-tg5x", {}, request=bad)
+    assert len(n) == 1                                  # a 400 is not retried
+
+
+# ---------------------------------------------------------------- statistics
+def test_weighted_median_and_helpers():
+    assert S.weighted_median([(1, 1), (2, 1), (10, 1)]) == 2
+    assert S.weighted_median([(1, 1), (3, 1)]) == 2
+    assert S.weighted_median([(5, 3), (1, 1)]) == 5
+    assert S.weighted_median([(1, 2), (3, 2)]) == 2
+    assert S.weighted_median([]) is None and S.weighted_median([(4, 0)]) is None
+    assert [S.hour_of(x) for x in ["9:35", "09:35", "0935", "935", "23:59", "24:00", "x", None, "12:61"]] == [9, 9, 9, 9, 23, None, None, None, None]
+    assert S.last_complete_month(date(2026, 1, 15)) == "2025-12" and S.month_range("2026-02", 3) == ["2025-12", "2026-01", "2026-02"]
+    assert S.days_between_pairs([{"a": "2026-01-01T00:00:00.000", "z": "2026-01-04T00:00:00.000", "n": "5"}, {"a": "2026-01-01", "z": None, "n": "2"}], "a", "z") == [(3, 5)]
+
+
+# ---------------------------------------------------------------- receipts and wording
+def _rec():
+    return R.portal("data.cityofchicago.org", "85ca-t3if", "Crashes", "https://x/q", "2026-12-08T00:00:00Z", "a" * 64, None, {"crash_date": ""}, "m", "c")
+
+
+def test_receipt_and_language_rules():
+    ok = {"badge": "Measured", "title": "Crashes rose 3%", "receipt": _rec()}
+    assert R.problems(ok) == [] and ok["receipt"]["fields"]["crash_date"] == "the portal gives no description"
+    assert "no receipt" in R.problems({"badge": "Measured", "title": "x"})
+    assert R.problems({"badge": "Simulated", "receipt": _rec()})[0].startswith("badge")
+    assert "Exploratory item in a public view" in R.problems({"badge": "Exploratory", "receipt": _rec()})
+    assert R.problems({"badge": "Exploratory", "receipt": _rec()}, public=False) == []
+    for verb in ["Speeding kills", "delay leads to crashes", "Rain caused delays", "Slow buses drive riders away", "this drove the change"]:
+        assert any("causal" in p for p in R.problems({**ok, "title": verb})), verb
+        assert R.problems({**ok, "title": verb, "causal_test_passed": True}) == []
+    assert R.problems({**ok, "title": "Blocked Driveway is the top complaint"}) == []
+    assert R.problems({"badge": "Insufficient data"}) == ["Insufficient data without a reason"]
+    r = _rec()
+    r["sha256"] = ""
+    assert "receipt lacks sha256" in R.problems({**ok, "receipt": r})
+
+
+# ---------------------------------------------------------------- boards with a constructed portal
+class FakeCtx(B.Ctx):
+    def __init__(self, handler, **kw):
+        super().__init__(today=TODAY, sha="abc", **kw)
+        self.handler, self.calls = handler, []
+
+    def meta(self, city, ds):
+        return {"name": ds, "rows_updated": "2026-12-07T00:00:00Z", "columns": {"processing_time": "Days from application to issue", "residential_unit_change": ""}}
+
+    def query(self, city, ds, params, fields, paged=False):
+        self.calls.append((city, ds, params))
+        rows = self.handler(city, ds, params)
+        rec = R.portal(soda.DOMAINS[city], ds, ds, soda.query_url(soda.DOMAINS[city], ds, params), "2026-12-08T00:00:00Z", "b" * 64,
+                       "2026-12-07T00:00:00Z", {f: self.meta(city, ds)["columns"].get(f, "") for f in fields}, "simchi.terminal.boards", "abc")
+        return rows, rec
+
+
+def months(n_end="2026-11", k=36, f=lambda i: 100 + i):
+    return [{"m": f"{m}-01T00:00:00.000", "n": str(f(i))} for i, m in enumerate(S.month_range(n_end, k))]
+
+
+def handler(city, ds, p):
+    sel = p.get("$select", "")
+    if sel.startswith("date_trunc_ym(") and "sum(" not in sel:
+        return months()
+    if "AS street" in sel:
+        return [{"street": "WESTERN AVE", "n": "30"}, {"street": "PULASKI RD", "n": "15"}, {"n": "99"}]
+    if "AS d," in sel and " AS h" in sel:
+        return [{"d": "2026-12-07T00:00:00.000", "h": "17", "n": "9"}, {"d": "2026-12-06T00:00:00.000", "h": "3", "n": "2"}]
+    if "AS d," in sel:
+        return [{"d": "2026-12-07T00:00:00.000", "t": "17:05", "n": "4"}, {"d": "2026-12-07T00:00:00.000", "t": "bad", "n": "1"}]
+    if sel.startswith("sr_type AS k, count(*)") or sel.startswith("complaint_type AS k, count(*)"):
+        return [{"k": "Graffiti", "n": "50"}, {"k": "Pothole", "n": "40"}]
+    if "AS a, date_trunc_ymd" in sel and ("sr_type" in sel or "complaint_type" in sel):
+        return [{"k": "Graffiti", "a": "2026-11-01T00:00:00.000", "z": "2026-11-03T00:00:00.000", "n": "3"},
+                {"k": "Graffiti", "a": "2026-11-01T00:00:00.000", "z": "2026-11-11T00:00:00.000", "n": "1"},
+                {"k": "Graffiti", "a": "2026-11-02T00:00:00.000", "n": "4"},
+                {"k": "Pothole", "a": "2026-11-01T00:00:00.000", "z": "2026-11-01T00:00:00.000", "n": "2"}]
+    if " AS k, count(*)" in sel:
+        return [{"k": "27", "n": "500"}, {"k": "42", "n": "300"}, {"k": None, "n": "1"}]
+    if "processing_time AS v" in sel:
+        return [{"k": "NEW", "v": "10", "n": "3"}, {"k": "NEW", "v": "40", "n": "1"}, {"k": "EASY", "v": "1", "n": "4"}]
+    if "AS a, date_trunc_ymd" in sel:
+        return [{"k": "NB", "a": "2026-06-01T00:00:00.000", "z": "2026-06-21T00:00:00.000", "n": "2"}]
+    if sel.startswith("date_trunc_ym") or "sum(" in sel:
+        return []
+    raise AssertionError(sel)
+
+
+def test_streets_board_numbers_and_titles():
+    ctx = FakeCtx(handler)
+    ps = {p["id"].split(".")[-1]: p for p in B.streets(ctx, "chi")}
+    m = ps["monthly"]
+    # 36 months valued 100..135: last 12 = 124..135, previous 12 = 112..123
+    last, prev = sum(range(124, 136)), sum(range(112, 124))
+    assert m["kpi"]["value"] == last and math.isclose(m["kpi"]["change"], (last - prev) / prev)
+    assert m["title"].startswith(f"{last:,} crashes recorded in the 12 months to 2026-11") and m["badge"] == "Measured"
+    c = ps["corridors"]
+    assert c["data"]["rows"][0] == {"label": "WESTERN AVE", "value": 10.0} and len(c["data"]["rows"]) == 2   # 30 over 2023-2025
+    h = ps["heat"]
+    assert h["data"]["values"][0][17] == 9 and h["data"]["values"][6][3] == 2 and h["title"].startswith("Crashes peak on Mon at 17:00")
+    for p in ps.values():
+        assert R.problems(p) == [], p["id"]
+    la = {p["id"].split(".")[-1]: p for p in B.streets(FakeCtx(handler), "la")}
+    assert la["serious"]["badge"] == "Insufficient data" and la["serious"]["reason"].startswith("not published by this city")
+    assert la["heat"]["data"]["values"][0][17] == 4 and la["heat"]["data"]["unparsed_time"] == 1          # the 'bad' time
+    assert "1 crashes without a usable time are left out" in la["heat"]["note"]
+
+
+def test_services_close_time_median_and_open_share():
+    ps = {p["id"].split(".")[-1]: p for p in B.services(FakeCtx(handler), "chi")}
+    rows = {r["label"]: r for r in ps["close"]["data"]["rows"]}
+    assert rows["Graffiti"]["value"] == 2 and rows["Graffiti"]["requests"] == 8 and rows["Graffiti"]["open_share"] == 0.5     # 3x2d, 1x10d
+    assert rows["Pothole"]["value"] == 0
+    assert ps["close"]["title"].startswith("Of the 10 most requested types, Graffiti takes longest to close: median 2 days")
+    assert ps["area"]["data"]["rows"][0] == {"label": "27", "value": 500}
+    la = B.services(FakeCtx(handler), "la")
+    assert len(la) == 1 and la[0]["reason"].startswith("not published by this city: no current 311")
+
+
+def test_permits_processing_and_undocumented_field():
+    ps = {p["id"].split(".")[-1]: p for p in B.permits(FakeCtx(handler), "chi")}
+    pr = ps["processing"]
+    assert {r["label"]: r["value"] for r in pr["data"]["rows"]} == {"NEW": 10, "EASY": 1}
+    assert pr["title"].startswith("Median 5.5 for permits issued") and "Days from application to issue" in pr["units"]
+    assert ps["units"]["badge"] == "Insufficient data" and "no description" in ps["units"]["reason"]
+    nyc = {p["id"].split(".")[-1]: p for p in B.permits(FakeCtx(handler), "nyc")}
+    assert nyc["processing"]["data"]["rows"][0]["value"] == 20
+
+
+def test_failed_query_becomes_insufficient_data():
+    def boom(city, ds, p):
+        raise TimeoutError("portal slow")
+    ps = B.streets(FakeCtx(boom), "nyc")
+    assert all(p["badge"] == "Insufficient data" and "TimeoutError" in p["reason"] for p in ps)
+
+
+def test_transit_board_uses_pinned_mirror_and_findings():
+    ps = {p["id"].split(".")[-1]: p for p in B.transit(FakeCtx(handler), "chi")}
+    r = ps["ridership"]
+    assert r["receipt"]["source"] == "pinned" and r["data"]["x"][-1] == "2026-08" and R.problems(r) == []
+    assert ps["delivered"]["badge"] == "Insufficient data" and "W2" in ps["delivered"]["reason"]
+    f = json.loads((DATA.parent / "reports/findings.json").read_text())
+    assert len(ps["tests"]["data"]["rows"]) == len(f["tested"])
+
+
+def test_every_queried_field_exists_in_the_catalog():
+    """Ids and fields were read from the committed catalogs; this keeps them true."""
+    def cols(city, ds):
+        with gzip.open(DATA / "portal" / B.CATALOG[city], "rt") as fh:
+            d = next(x for x in json.load(fh)["datasets"] if x["id"] == ds)
+        return {c["field"] for c in d["columns"]}
+    for city, c in B.STREETS.items():
+        f = {c["date"], *c["serious_fields"]} | {k for k in (c["time"], c["street"]) if k}
+        f |= {k for k in maplayers.CRASH_POINTS[city].values() if isinstance(k, str)} | set(maplayers.CRASH_POINTS[city]["sev"])
+        assert f <= cols(city, c["ds"]), (city, f - cols(city, c["ds"]))
+    for city, c in B.SERVICES.items():
+        if c:
+            assert {c["created"], c["closed"], c["type"], c["area"]} <= cols(city, c["ds"])
+    for city, c in B.PERMITS.items():
+        assert {k for k in (c["issued"], c["type"], c["proc"], c["start"], c["units"]) if k} <= cols(city, c["ds"])
+    for (city, _), (ds, typ, area, dt, _) in maplayers.AREAS.items():
+        assert {typ, area, dt} <= cols(city, ds)
+    for (city, _), (ds, key, _) in geo.LAYERS.items():
+        assert key in cols(city, ds)
+
+
+# ---------------------------------------------------------------- map layers and boundaries
+def test_crash_points_and_hexes():
+    rows = {"chi": [{"crash_date": "2025-01-05T10:00:00.000", "latitude": "41.88", "longitude": "-87.63", "injuries_fatal": "1"},
+                    {"crash_date": "2026-11-30T10:00:00.000", "latitude": "41.8801", "longitude": "-87.6301", "injuries_fatal": "0", "injuries_incapacitating": "0"},
+                    {"crash_date": "2025-01-05T10:00:00.000", "latitude": "0", "longitude": "0"},
+                    {"crash_date": "2024-01-05T10:00:00.000", "latitude": "41.9", "longitude": "-87.7"}],
+            "la": [{"date_occ": "2025-03-01T00:00:00.000", "location_1": {"type": "Point", "coordinates": [-118.25, 34.05]}}, {"date_occ": "2025-03-01T00:00:00.000"}]}
+    ctx = FakeCtx(lambda c, d, p: rows[c])
+    t, meta = maplayers.crash_points(ctx, "chi")
+    assert t.num_rows == 2 and meta["dropped"] == 2 and meta["month0"] == "2024-12"
+    assert t.column("month").to_pylist() == [1, 23] and t.column("serious").to_pylist() == [1, 0]
+    hx = maplayers.hex_counts(t, (8,))["8"]
+    assert len(hx["cells"]) == 1 and sorted(r[1:] for r in hx["rows"]) == [[1, 1, 1], [23, 1, 0]]
+    t2, m2 = maplayers.crash_points(FakeCtx(lambda c, d, p: rows[c]), "la")
+    assert t2.num_rows == 1 and t2.column("serious").to_pylist() == [-1] and abs(t2.column("lon")[0].as_py() + 118.25) < 1e-4
+
+
+def test_area_normalization():
+    codes = {"MANHATTAN": 1, "STATEN ISLAND": 5}
+    assert maplayers.normalize_area("nyc", "community_district", "01 MANHATTAN", codes) == "101"
+    assert maplayers.normalize_area("nyc", "community_district", "03 STATEN ISLAND", codes) == "503"
+    assert maplayers.normalize_area("nyc", "community_district", "Unspecified MANHATTAN", codes) is None
+    assert maplayers.normalize_area("nyc", "community_district", "101", codes) == "101"
+    assert maplayers.normalize_area("chi", "ward", "27.0") == "27" and maplayers.normalize_area("chi", "ward", "") is None
+
+
+def test_boundaries_simplified_and_pinned():
+    fc = {"type": "FeatureCollection", "features": [{"properties": {"ward": "3"}, "geometry": {"type": "Polygon", "coordinates": [[[-87.6, 41.8], [-87.5, 41.8], [-87.5, 41.9], [-87.55, 41.900001], [-87.6, 41.9], [-87.6, 41.8]]]}}]}
+    body = json.dumps(fc).encode()
+    g = geo.build_layer("chi", "ward", "abc", request=lambda u: body, pins={})
+    assert g["badge"] == "Measured" and g["features"] == 1 and g["geojson"]["features"][0]["properties"]["id"] == "3" and g["receipt"]["pinned"] is False
+    import hashlib
+    h = hashlib.sha256(body).hexdigest()
+    assert geo.build_layer("chi", "ward", "abc", request=lambda u: body, pins={"chi/ward": h})["receipt"]["pinned"] is True
+    refused = geo.build_layer("chi", "ward", "abc", request=lambda u: body, pins={"chi/ward": "0" * 64})
+    assert refused["badge"] == "Insufficient data" and "differs from the pinned" in refused["reason"]
+
+
+# ---------------------------------------------------------------- offline build and feed
+def test_offline_build_publishes_only_receipted_items(tmp_path):
+    idx = TB.build(tmp_path, offline=True, today=TODAY)
+    assert idx["problems"] == []
+    for city in ("chi", "nyc", "la"):
+        for board in B.BOARDS:
+            for p in json.loads((tmp_path / city / f"{board}.json").read_text())["panels"]:
+                assert R.problems(p) == [] and p["badge"] in R.PUBLIC_BADGES
+    cards = json.loads((tmp_path / "feed.json").read_text())["cards"]
+    assert cards and all(R.problems(c) == [] for c in cards)
+    assert {c["badge"] for c in cards} <= set(R.PUBLIC_BADGES)
+    json.loads((tmp_path / "index.json").read_text())
+
+
+def test_feed_rejects_causal_wording_without_a_causal_test():
+    board = {"board": "streets", "panels": [{"id": "chi.streets.x", "city": "chi", "badge": "Measured", "title": "Speeding kills 40 people",
+                                             "kpi": {"value": 40, "label": "x"}, "receipt": _rec(), "note": ""}]}
+    cards = feed.from_boards([board], "2026-W50")
+    assert any("causal" in p for p in R.problems(cards[0]))

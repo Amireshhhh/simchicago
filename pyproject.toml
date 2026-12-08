@@ -18,6 +18,8 @@ dependencies = [
   "shapely>=2.0",
   "fastapi>=0.110",
   "uvicorn[standard]>=0.27",
+  "pyarrow>=17",            # City Terminal: Parquet aggregates read in the browser by DuckDB-WASM
+  "h3>=4.1",                # City Terminal: H3 hexagon aggregates
 ]
 
 [project.optional-dependencies]

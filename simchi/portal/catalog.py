@@ -60,6 +60,7 @@ def parse_period(text: str | None) -> int | None:
 
 
 GRACE_DAYS = 30
+FRESH_SLACK_DAYS = 7
 
 
 def status(age_days: float | None, period: int | None) -> str:
@@ -69,7 +70,7 @@ def status(age_days: float | None, period: int | None) -> str:
         return "unknown"
     if period is None:
         return "fresh" if age_days <= GRACE_DAYS else "static"
-    if age_days <= period + 7:
+    if age_days <= period + FRESH_SLACK_DAYS:
         return "fresh"
     return "late" if age_days <= max(2 * period, GRACE_DAYS) else "overdue"
 
