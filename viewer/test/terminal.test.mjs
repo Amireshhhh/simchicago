@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parse, CommandError, suggest, HELP } from '../terminal/src/command.js';
+import { format, parseHash } from '../terminal/src/route.js';
+import { BADGES, PUBLIC_BADGES, CAUSAL, problems, receiptRows } from '../terminal/src/receipts.js';
+import { condition, where, url, FilterError, run } from '../terminal/src/soql.js';
+
+const S = { city: 'chi', space: 'board', board: 'streets' };
+
+test('every command of the grammar table', () => {
+  assert.deepEqual(parse('nyc', S).state, { city: 'nyc', space: 'board', board: 'streets', compare: undefined });
+  assert.equal(parse('LA', { ...S, space: 'map' }).state.space, 'map');
+  assert.deepEqual(parse('compare chi nyc', S).state, { city: 'chi', compare: 'nyc', space: 'board', board: 'streets' });
+  assert.deepEqual(parse('map crashes 2024..2025 hex', S).state, { city: 'chi', space: 'map', layer: 'crashes', from: '2024', to: '2025', mode: 'hex' });
+  assert.deepEqual(parse('map 311 rodents ward', S).state, { city: 'chi', space: 'map', layer: '311', geo: 'ward', mode: 'choropleth', q: 'rodents' });
+  assert.deepEqual(parse('route 66 gaps 30d', S).state, { city: 'chi', space: 'lab', view: 'gaps', route: '66', days: '30' });
+  assert.deepEqual(parse('ds 85ca-t3if', S).state, { city: 'chi', space: 'explore', ds: '85ca-t3if' });
+  assert.deepEqual(parse('ds search traffic crashes', { ...S, city: 'nyc' }).state, { city: 'nyc', space: 'explore', q: 'traffic crashes' });
+  assert.deepEqual(parse('find crashes', S).state, { city: 'chi', space: 'board', board: 'feed', q: 'crashes' });
+  assert.equal(parse('help', S).help, true);
+  assert.equal(HELP.length, 9);
+});
+
+test('malformed commands are refused with a message; unknown text searches the catalog', () => {
+  for (const bad of ['', 'compare chi', 'compare chi chi', 'compare chi tokyo', 'map buses', 'map crashes 2025..2024', 'map crashes rodents',
+    'route 66', 'route 66 gaps 0d', 'ds', 'ds 12', 'ds search', 'find'])
+    assert.throws(() => parse(bad, S), CommandError, bad);
+  assert.deepEqual(parse('pothole complaints', S).state, { city: 'chi', space: 'explore', q: 'pothole complaints' });
+  assert.ok(suggest('comp').every((s) => s.startsWith('comp')));
+});
+
+test('every command state survives the URL round trip', () => {
+  for (const c of ['nyc', 'compare chi nyc', 'map crashes 2024..2025 hex', 'map 311 rodents ward', 'route 66 gaps 30d', 'ds 85ca-t3if',
+    'ds search traffic crashes', 'find crashes', 'permits', 'lab']) {
+    const st = Object.fromEntries(Object.entries(parse(c, S).state).filter(([, v]) => v !== undefined));
+    const back = parseHash(format(st));
+    for (const [k, v] of Object.entries(st)) assert.equal(back[k], v, `${c}: ${k}`);
+  }
+  assert.equal(format({ city: 'nyc', space: 'map', layer: 'crashes', mode: 'hex' }), '#/nyc/map?layer=crashes&mode=hex');
+  assert.equal(parseHash('#/xx/yy').city, 'chi');
+});
+
+test('badges and the causal rule match simchi/terminal/receipts.py', () => {
+  const py = readFileSync(new URL('../../simchi/terminal/receipts.py', import.meta.url), 'utf8');
+  const pyBadges = py.match(/^BADGES = \(([^)]*)\)/m)[1].match(/"([^"]+)"/g).map((s) => s.slice(1, -1));
+  assert.deepEqual(BADGES, pyBadges);
+  assert.equal(BADGES.length, 5);
+  assert.ok(!PUBLIC_BADGES.includes('Exploratory'));
+  const pyCausal = py.match(/CAUSAL = re\.compile\(r"([^"]+)"/)[1];
+  assert.equal(CAUSAL.source, pyCausal);
+  for (const w of ['causes', 'leads to', 'kills', 'drives', 'caused', 'driving']) assert.ok(CAUSAL.test(`x ${w} y`), w);
+  for (const w of ['because', 'driver', 'skills', 'leader']) assert.ok(!CAUSAL.test(`x ${w} y`), w);
+});
+
+test('receipt problems', () => {
+  const rec = { source: 'pinned', file: 'f', sha256: 'a', title: 't', module: 'm', commit: 'c' };
+  assert.deepEqual(problems({ badge: 'Measured', title: 'ok', receipt: rec }), []);
+  assert.deepEqual(problems({ badge: 'Measured', title: 'ok' }), ['no receipt']);
+  assert.deepEqual(problems({ badge: 'Exploratory', title: 'x', receipt: rec }), ['Exploratory item in a public view']);
+  assert.deepEqual(problems({ badge: 'Exploratory', title: 'x', receipt: rec }, { isPublic: false }), []);
+  assert.deepEqual(problems({ badge: 'Likely', receipt: rec }), ['badge "Likely" is not one of the five']);
+  assert.deepEqual(problems({ badge: 'Insufficient data' }), ['Insufficient data without a reason']);
+  assert.match(problems({ badge: 'Measured', title: 'Speed kills', receipt: rec })[0], /causal wording/);
+  assert.deepEqual(problems({ badge: 'Pre-registered pass', title: 'Speed kills', receipt: rec, causal_test_passed: true }), []);
+  assert.match(problems({ badge: 'Measured', receipt: { source: 'portal', dataset: {} } }).join(), /receipt lacks query/);
+  assert.ok(receiptRows(rec, 'Measured').some(([k]) => k === 'code'));
+});
+
+test('typed SoQL filters: NaN and malformed values are refused, never sent', () => {
+  assert.equal(condition({ field: 'injuries_fatal', type: 'Number', op: '>', value: '0' }), 'injuries_fatal > 0');
+  for (const v of ['', 'abc', 'NaN', 'Infinity', '1e400', null]) assert.throws(() => condition({ field: 'x', type: 'Number', op: '=', value: v }), FilterError, String(v));
+  assert.equal(condition({ field: 'crash_date', type: 'Floating Timestamp', op: '>=', value: '2025-01-01' }), "crash_date >= '2025-01-01T00:00:00'");
+  assert.throws(() => condition({ field: 'crash_date', type: 'Floating Timestamp', op: '>=', value: '2025-13-45' }), FilterError);
+  assert.equal(condition({ field: 'street', type: 'Text', op: '=', value: "O'Hare" }), "street = 'O''Hare'");
+  assert.equal(condition({ field: 'street', type: 'Text', op: 'contains', value: 'ash' }), "upper(street) like '%ASH%'");
+  assert.throws(() => condition({ field: 'n', type: 'Number', op: 'contains', value: '1' }), FilterError);
+  assert.throws(() => condition({ field: 'a b', type: 'Text', op: '=', value: '1' }), FilterError);
+  assert.throws(() => condition({ field: 'a', type: 'Text', op: '; drop', value: '1' }), FilterError);
+  assert.equal(where([{ field: 'a', type: 'Number', value: '1' }, { field: 'b', type: 'Text', op: 'null' }]), '(a = 1) AND (b IS NULL)');
+  assert.equal(url('chi', '85ca-t3if', { $limit: 5 }), 'https://data.cityofchicago.org/resource/85ca-t3if.json?%24limit=5');
+  assert.throws(() => url('chi', 'bad'), FilterError);
+});
+
+test('SODA run: caches per URL and surfaces the portal message', async () => {
+  let calls = 0;
+  const ok = async () => { calls++; return { ok: true, status: 200, text: async () => '[{"n":"1"}]' }; };
+  const u = 'https://x/resource/abcd-1234.json?a=1';
+  assert.deepEqual(await run(u, { fetchImpl: ok }), [{ n: '1' }]);
+  await run(u, { fetchImpl: ok });
+  assert.equal(calls, 1);
+  const bad = async () => ({ ok: false, status: 400, text: async () => '{"message":"No such column: foo"}' });
+  await assert.rejects(run(u + '2', { fetchImpl: bad }), /400: No such column: foo/);
+});

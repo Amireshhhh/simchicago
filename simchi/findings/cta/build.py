@@ -19,7 +19,7 @@ import pandas as pd
 from simchi.paths import DATA, MIRROR, REPORTS, ROOT
 
 from . import archive as A
-from . import congestion, crashes, geometry, ridership, trains, wait
+from . import congestion, crashes, gaps, geometry, ridership, trains, wait
 
 BADGE = "Exploratory"
 STATUS = ("not validated: computed on polling-archive dates that the pre-registered tests W2, W3 and W10 will also use; "
@@ -72,6 +72,7 @@ def build(adir: Path, cell_m: float = 500, n_boot: int = 2000) -> dict:
     rides = wait.weekday_rides(R, since)
     g = wait.corrected(wait.add_riders(wait.cells(c), rides, svc), wait.speed_k(x))
     ew = wait.summary(g, rides, routes)
+    out["route_gaps"] = gaps.route_days(c) | {"receipt": receipt("gaps", ["stats2"], sha)}
     out["excess_wait"] = ew | {"rides_since": since, "receipt": receipt("wait", ["stats2", "traversals", str(rides_path.relative_to(ROOT))] + gtfs, sha)}
 
     lines = {k: v["xz"] for k, v in geometry.segment_lines(segs).items()}

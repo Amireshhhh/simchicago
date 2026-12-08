@@ -225,3 +225,15 @@ def test_exploratory_transit_findings_are_not_published():
     assert "findings.js" not in (root / "viewer/terminal/index.html").read_text()
     assert "!src.endsWith('chicago_findings.json')" in (root / "viewer/build.mjs").read_text()
     assert str(build.DEFAULT_OUT.relative_to(root)).startswith("build/")
+
+
+def test_route_gaps_per_date_and_coverage_filter():
+    from simchi.findings.cta import gaps
+    from simchi.transit.reliability import GAP
+    c = pd.DataFrame({"mode": ["bus", "bus", "bus", "train"], "route": ["66", "66", "66", "Red"],
+                      "date": ["2026-11-13", "2026-11-13", "2026-11-14", "2026-11-13"], "day": ["weekday"] * 3 + ["weekday"],
+                      "h_n": [10, 30, 8, 5], "n_gap": [1, 3, 8, 1], "polls": [60, 45, 20, 60]})
+    r = gaps.route_days(c)
+    # 2026-11-14 has coverage 20/60 < 0.5 and is dropped; the train row is not a bus
+    assert r["rows"] == [["66", "2026-11-13", "weekday", 40, 4, 0.1]]
+    assert r["gap_multiplier"] == GAP and str(GAP).rstrip("0").rstrip(".") in r["definition"]
