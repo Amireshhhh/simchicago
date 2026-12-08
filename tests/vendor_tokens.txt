@@ -5,3 +5,11 @@ StructArrayLayout2i2i2i12
 boundDynamicVertexBuffer2
 boundDynamicVertexBuffer3
 decodeBigEndianInt32sInto
+# @duckdb/duckdb-wasm 1.32.0 bundles (Apache Arrow / flatbuffers accessors, WebGL entry point in the Emscripten worker)
+getSizePrefixedRootAsUtf8
+toInt16ArrayAsyncIterator
+toInt32ArrayAsyncIterator
+toUint8ArrayAsyncIterator
+glCompressedTexSubImage2D
+# @deck.gl/layers 9.4.2 WGSL shader attribute
+instanceEndPositions64Low

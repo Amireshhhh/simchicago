@@ -221,9 +221,13 @@ def test_no_typed_figures_in_findings_code():
 
 def test_exploratory_transit_findings_are_not_published():
     root = PKG.parents[2]
-    assert "chicago_findings.json" not in (root / "viewer/terminal/terminal.js").read_text()
+    for p in (root / "viewer/terminal/src").glob("*.js"):
+        assert "chicago_findings" not in p.read_text(), p
     assert "findings.js" not in (root / "viewer/terminal/index.html").read_text()
-    assert "!src.endsWith('chicago_findings.json')" in (root / "viewer/build.mjs").read_text()
+    assert "!p.endsWith('chicago_findings.json')" in (root / "viewer/build.mjs").read_text()
+    dist = root / "viewer/dist/terminal"
+    if dist.exists():
+        assert not list(dist.rglob("chicago_findings.json"))
     assert str(build.DEFAULT_OUT.relative_to(root)).startswith("build/")
 
 

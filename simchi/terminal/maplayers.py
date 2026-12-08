@@ -184,9 +184,29 @@ def frame_params() -> dict:
     return {"crs": "UTM zone 16N (WGS 84), metres; x = easting - e0, z = -(northing - n0)", "zone": 16, "e0": f.e0, "n0": f.n0}
 
 
+def write_points_bin(table: pa.Table, path) -> str:
+    """Crash points for the map as little-endian float32 records [lon, lat, month, serious] (16 bytes each),
+    read in the browser without a Parquet reader."""
+    import numpy as np
+    a = np.empty((table.num_rows, 4), dtype="<f4")
+    for j, c in enumerate(("lon", "lat", "month", "serious")):
+        a[:, j] = table.column(c).to_numpy()
+    open(path, "wb").write(a.tobytes())
+    return hashlib.sha256(a.tobytes()).hexdigest()
+
+
+def area_json(table: pa.Table) -> dict:
+    """Area table as indexed rows [type, area, month, n] (indexes into the three lists), for the map."""
+    T, A, M, N = (table.column(c).to_pylist() for c in ("type", "area", "month", "n"))
+    types, areas, months = sorted(set(T)), sorted(set(A)), sorted(set(M))
+    ti, ai, mi = ({v: i for i, v in enumerate(x)} for x in (types, areas, months))
+    return {"types": types, "areas": areas, "months": months,
+            "rows": [[ti[t], ai[a], mi[m], n] for t, a, m, n in zip(T, A, M, N)]}
+
+
 def write_parquet(table: pa.Table, path) -> str:
     pq.write_table(table, path, compression="zstd")
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
 
-__all__ = ["crash_points", "hex_counts", "area_table", "normalize_area", "cta_routes", "frame_params", "write_parquet", "CITY_NAME"]
+__all__ = ["crash_points", "hex_counts", "area_table", "area_json", "normalize_area", "cta_routes", "frame_params", "write_parquet", "write_points_bin", "CITY_NAME"]

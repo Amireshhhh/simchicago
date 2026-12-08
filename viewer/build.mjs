@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, existsSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 
 mkdirSync('dist/data', { recursive: true });
 await build({ entryPoints: ['src/main.js'], bundle: true, format: 'esm', target: 'es2022', minify: true, outfile: 'dist/app.js', logLevel: 'info' });
@@ -21,11 +22,47 @@ const page = `<!doctype html>\n<html lang="en">\n<head>${head}<style>${css}</sty
 writeFileSync('dist/standalone.html', page);
 console.log('dist/standalone.html', (page.length / 1024).toFixed(0) + ' KB');
 
-// City Terminal (viewer/terminal): static ES modules, plus the portal catalogs and street centerlines it reads.
-// chicago_findings.json (exploratory CTA findings from the 2026 polling archive) is quarantined: never published.
-cpSync('terminal', 'dist/terminal', { recursive: true, filter: (src) => !src.endsWith('chicago_findings.json') && !src.endsWith('findings.js') });
-mkdirSync('dist/terminal/data', { recursive: true });
+// City Terminal (viewer/terminal): esbuild with code splitting (Board in app.js; Map, Explore, Lab and DuckDB
+// as chunks loaded on first use). Data come from the terminal build (python -m simchi.terminal build), found at
+// $TERMINAL_DATA or ../build/terminal; the basemap (PMTiles, glyphs, sprites) at $TERMINAL_BASEMAP.
+// Quarantined: viewer/terminal/data/chicago_findings.json (exploratory CTA findings) is never copied.
+const T = 'dist/terminal';
+rmSync(T, { recursive: true, force: true });
+mkdirSync(`${T}/fonts`, { recursive: true });
+const tb = await build({
+  entryPoints: { app: 'terminal/src/main.js' }, bundle: true, splitting: true, format: 'esm', target: 'es2022', minify: true,
+  outdir: T, chunkNames: 'chunks/[name]-[hash]', metafile: true, logLevel: 'warning', define: { 'process.env.NODE_ENV': '"production"' },
+});
+writeFileSync('dist/terminal-meta.json', JSON.stringify(tb.metafile));
+cpSync('terminal/index.html', `${T}/index.html`);
+cpSync('terminal/terminal.css', `${T}/terminal.css`);
+cpSync('node_modules/maplibre-gl/dist/maplibre-gl.css', `${T}/maplibre-gl.css`);
+cpSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs', `${T}/maplibre-gl-worker.mjs`);
+for (const [f, d] of [['@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'inter-latin-wght-normal.woff2'],
+  ['@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2', 'ibm-plex-mono-latin-400-normal.woff2'],
+  ['@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2', 'ibm-plex-mono-latin-500-normal.woff2']]) cpSync(`node_modules/${f}`, `${T}/fonts/${d}`);
+mkdirSync(`${T}/duckdb`, { recursive: true });
+for (const f of ['duckdb-eh.wasm', 'duckdb-mvp.wasm', 'duckdb-browser-eh.worker.js', 'duckdb-browser-mvp.worker.js']) cpSync(`node_modules/@duckdb/duckdb-wasm/dist/${f}`, `${T}/duckdb/${f}`);
+const tdata = process.env.TERMINAL_DATA || '../build/terminal';
+mkdirSync(`${T}/data/lab`, { recursive: true });
+if (existsSync(`${tdata}/index.json`)) cpSync(tdata, `${T}/data`, { recursive: true, filter: (p) => !p.endsWith('build.log') && !p.endsWith('chicago_findings.json') });
+else console.warn(`terminal data missing at ${tdata}: run python -m simchi.terminal build --out ${tdata}`);
 for (const [src, dst] of [['catalog.json.gz', 'catalog_chi.json.gz'], ['catalog_nyc.json.gz', 'catalog_nyc.json.gz'], ['catalog_la.json.gz', 'catalog_la.json.gz']])
-  if (existsSync(`../data/portal/${src}`)) cpSync(`../data/portal/${src}`, `dist/terminal/data/${dst}`);
-cpSync('../data/map/streets.json.gz', 'dist/terminal/data/streets.json.gz');
+  if (existsSync(`../data/portal/${src}`)) cpSync(`../data/portal/${src}`, `${T}/data/${dst}`);
+if (existsSync('../build/lab/cta_exploratory.json')) cpSync('../build/lab/cta_exploratory.json', `${T}/data/lab/cta_exploratory.json`);
+cpSync('../reports/validation.json', `${T}/data/lab/validation.json`);
+const bmRoot = process.env.TERMINAL_BASEMAP;
+writeFileSync(`${T}/data/basemap.json`, JSON.stringify({ available: false, reason: 'no basemap extract in this build (TERMINAL_BASEMAP not set)' }));
+if (bmRoot && existsSync(bmRoot)) {
+  // the newest basemap/<date>/ directory, with its manifest
+  const dates = readdirSync(bmRoot).filter((d) => /^\d{8}$/.test(d)).sort();
+  if (dates.length) {
+    const src = `${bmRoot}/${dates[dates.length - 1]}`;
+    cpSync(src, `${T}/basemap`, { recursive: true });
+    const man = JSON.parse(readFileSync(`${src}/manifest.json`, 'utf8'));
+    writeFileSync(`${T}/data/basemap.json`, JSON.stringify({ available: true, date: dates[dates.length - 1], ...man }));
+  }
+}
+const gz = Object.entries(tb.metafile.outputs).filter(([f]) => f.endsWith('.js')).map(([f]) => [f, gzipSync(readFileSync(f), { level: 9 }).length]);
+for (const [f, n] of gz.sort((a, b) => b[1] - a[1]).slice(0, 6)) console.log(`${f} ${(n / 1024).toFixed(1)} KB gz`);
 console.log('dist/terminal (City Terminal)');

@@ -69,10 +69,11 @@ def build_map(ctx, city, out: Path, index: dict) -> dict:
     try:
         t, meta = maplayers.crash_points(ctx, city)
         h = maplayers.write_parquet(t, _mk(out / city / "map" / "crashes_points.parquet"))
+        hb = maplayers.write_points_bin(t, _mk(out / city / "map" / "crashes_points.f32"))
         hexes = maplayers.hex_counts(t)
         _dump(out / city / "map" / "crashes_hex.json", {**{k: v for k, v in meta.items() if k != "receipt"}, "receipt": meta["receipt"], "hex": hexes})
         res["crashes"] = {**{k: v for k, v in meta.items()}, "points": f"{city}/map/crashes_points.parquet", "points_sha256": h,
-                          "hex": f"{city}/map/crashes_hex.json"}
+                          "bin": f"{city}/map/crashes_points.f32", "bin_sha256": hb, "hex": f"{city}/map/crashes_hex.json"}
     except Exception as e:
         index["problems"].append(f"{city} crashes layer not built: {type(e).__name__}: {str(e)[:200]}")
         res["crashes"] = {"badge": "Insufficient data", "reason": f"could not be computed in this build: {type(e).__name__}"}
@@ -82,6 +83,8 @@ def build_map(ctx, city, out: Path, index: dict) -> dict:
             codes = _borough_codes(ctx)
         except Exception as e:
             index["problems"].append(f"nyc borough codes unavailable: {type(e).__name__}: {e}")
+    if codes:
+        res["borough_codes"] = codes
     for kind in ("311", "permits"):
         if (city, kind) not in maplayers.AREAS:
             res[kind] = {"badge": "Insufficient data", "reason": "not published by this city"}
@@ -89,7 +92,8 @@ def build_map(ctx, city, out: Path, index: dict) -> dict:
         try:
             t, meta = maplayers.area_table(ctx, city, kind, name_to_code=codes)
             h = maplayers.write_parquet(t, _mk(out / city / "map" / f"{kind}_areas.parquet"))
-            res[kind] = {**meta, "file": f"{city}/map/{kind}_areas.parquet", "sha256": h}
+            _dump(out / city / "map" / f"{kind}_areas.json", maplayers.area_json(t))
+            res[kind] = {**meta, "file": f"{city}/map/{kind}_areas.parquet", "sha256": h, "json": f"{city}/map/{kind}_areas.json"}
         except Exception as e:
             index["problems"].append(f"{city} {kind} areas not built: {type(e).__name__}: {str(e)[:200]}")
             res[kind] = {"badge": "Insufficient data", "reason": f"could not be computed in this build: {type(e).__name__}"}

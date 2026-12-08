@@ -309,3 +309,21 @@ def test_feed_rejects_causal_wording_without_a_causal_test():
                                              "kpi": {"value": 40, "label": "x"}, "receipt": _rec(), "note": ""}]}
     cards = feed.from_boards([board], "2026-W50")
     assert any("causal" in p for p in R.problems(cards[0]))
+
+
+def test_points_binary_and_area_json(tmp_path):
+    import numpy as np
+    import pyarrow as pa
+    from simchi.terminal import maplayers
+    t = pa.table({"lat": pa.array([41.5, 41.75], pa.float32()), "lon": pa.array([-87.5, -87.25], pa.float32()),
+                  "month": pa.array([0, 3], pa.int16()), "serious": pa.array([1, -1], pa.int8())})
+    p = tmp_path / "p.f32"
+    h = maplayers.write_points_bin(t, p)
+    a = np.frombuffer(p.read_bytes(), dtype="<f4").reshape(-1, 4)
+    assert a.tolist() == [[-87.5, 41.5, 0, 1], [-87.25, 41.75, 3, -1]]
+    import hashlib
+    assert h == hashlib.sha256(p.read_bytes()).hexdigest()
+    at = pa.table({"type": ["b", "a", "b"], "area": ["2", "1", "2"], "month": ["2025-01", "2025-01", "2025-02"], "n": pa.array([5, 7, 9], pa.int32())})
+    j = maplayers.area_json(at)
+    assert j["types"] == ["a", "b"] and j["areas"] == ["1", "2"] and j["months"] == ["2025-01", "2025-02"]
+    assert sorted(j["rows"]) == [[0, 0, 0, 7], [1, 1, 0, 5], [1, 1, 1, 9]]
