@@ -15,6 +15,7 @@ import json
 import math
 import os
 import re
+import sys
 import time
 import urllib.parse
 import urllib.request
@@ -117,10 +118,15 @@ def get(url: str, request=None, retries: int = 5, sleep=None) -> bytes:
     the portals answer 503 under load for tens of seconds)."""
     request = request or _request
     for k in range(retries + 1):
+        t0 = time.monotonic()
         try:
-            return request(url)
+            body = request(url)
+            if time.monotonic() - t0 > 15:   # the build log names slow queries
+                print(f"soda slow {time.monotonic() - t0:.0f}s {url[:200]}", file=sys.stderr)
+            return body
         except Exception as e:
             code = getattr(e, "code", None)
+            print(f"soda attempt {k + 1}/{retries + 1} failed after {time.monotonic() - t0:.0f}s: {type(e).__name__}: {e} {url[:200]}", file=sys.stderr)
             if k == retries or (code is not None and code < 500 and code != 429):
                 raise
             (sleep or time.sleep)(2 ** (k + 1))

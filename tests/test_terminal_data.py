@@ -459,3 +459,17 @@ def test_get_backs_off_2_4_8_16_32_then_raises():
 def test_area_table_default_window_is_one_month():
     import inspect
     assert inspect.signature(maplayers.area_table).parameters["window"].default == 1
+
+
+def test_get_logs_each_failed_attempt(capsys):
+    calls = []
+
+    def req(url):
+        calls.append(url)
+        if len(calls) < 3:
+            raise TimeoutError("The read operation timed out")
+        return b"[]"
+    assert soda.get("https://data.example.org/resource/abcd-1234.json", request=req, sleep=lambda s: None) == b"[]"
+    err = capsys.readouterr().err.splitlines()
+    assert len(err) == 2 and err[0].startswith("soda attempt 1/6 failed after 0s: TimeoutError")
+    assert err[1].startswith("soda attempt 2/6 failed") and err[1].endswith("abcd-1234.json")
