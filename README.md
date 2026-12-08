@@ -46,9 +46,15 @@ and experiment results, including the checks that fail), `docs/DATASETS.md` and
 ## Install
 
 ```bash
-python -m pip install -e ".[test]"          # Python 3.11+
-cd viewer && npm install && npm run build && cd ..
+scripts/install.sh               # one command: .venv (Python 3.12) with the exact, hash-checked versions in requirements.lock, then npm ci
+source .venv/bin/activate
+cd viewer && npm run build && cd ..
 ```
+
+CI (`pages.yml`) installs from the same `requirements.lock` and runs `npm ci`. To change a dependency, edit
+`pyproject.toml`, run `scripts/lock.sh` and commit both files. The collection workflows `live.yml` and
+`archive.yml` still install with `pip install -e .`: they are left unchanged on purpose (they must keep running
+unchanged until the owner moves hosting).
 
 ## Run
 
