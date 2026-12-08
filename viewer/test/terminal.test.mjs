@@ -161,3 +161,16 @@ test('every Lab card has a receipt: module, commit and each input file with its 
   assert.ok(!rows.some(([, v]) => v.includes('undefined')));
   assert.deepEqual(problems({ title: 'Weekday bus excess wait', badge: 'Exploratory', receipt: r }, { isPublic: false }), []);
 });
+
+test('x labels are spaced by their width: full dates on a phone-width chart do not touch', async () => {
+  globalThis.addEventListener ??= () => {};
+  const { labelStep } = await import('../terminal/src/charts.js');
+  const days = Array.from({ length: 24 }, (_, i) => `2026-11-${String(13 + (i % 18)).padStart(2, '0')}`);
+  for (const plot of [300, 330, 600, 1200]) {
+    const every = labelStep(days, plot);
+    const gap = (every * plot) / (days.length - 1);
+    assert.ok(gap >= 10 * 7 + 12, `plot ${plot}: every ${every}, gap ${gap}`);
+    assert.ok(every === 1 || ((every - 1) * plot) / (days.length - 1) < 10 * 7 + 12, `plot ${plot}: step ${every} is larger than needed`);
+  }
+  assert.equal(labelStep(['Jan'], 300), 1);
+});

@@ -210,7 +210,10 @@ if (want('screens') || args.includes('--screens')) {
   out.results.screens = {};
   const SPACES = [['board', '#/chi/board/streets'], ['board', '#/nyc/board/services'], ['board', '#/la/board/permits'], ['compare', '#/chi/board/streets?compare=nyc'],
     ['feed', '#/chi/board/feed'], ['map', '#/chi/map?layer=crashes&mode=hex'], ['map', '#/nyc/map?layer=311&mode=choropleth'], ['explore', '#/chi/explore/85ca-t3if'],
-    ['lab', '#/chi/lab?view=gaps&route=66&days=30'], ['lab', '#/chi/lab?view=sim'], ['sources', '#/chi/sources']];
+    ['lab-gaps', '#/chi/lab?view=gaps&route=66&days=30'], ['lab-sim', '#/chi/lab?view=sim'], ['sources', '#/chi/sources']];
+  // file names must be unique: two entries of one space and city would overwrite each other's screenshot
+  const names = SPACES.map(([sp, h]) => `${sp}-${h.split('/')[1]}`);
+  if (new Set(names).size !== names.length) fail(`screenshot names repeat: ${names}`);
   for (const theme of ['dark', 'light']) for (const [w, hgt] of [[1440, 900], [390, 844]]) for (const [space, h] of SPACES) {
     const city = h.split('/')[1];
     const name = `${space}-${city}-${theme}-${w}`;

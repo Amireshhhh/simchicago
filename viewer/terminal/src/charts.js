@@ -67,6 +67,26 @@ function legend(host, series) {
 }
 
 /** data {x: [...], series: [{name, values}]} */
+/* every how many x values to label: each label needs its width (about 7 px per character at the axis size)
+   plus 12 px of space between neighbours */
+export function labelStep(labels, plotWidth) {
+  const wid = Math.max(4, ...labels.map((l) => l.length)) * 7 + 12;
+  const n = labels.length;
+  if (n < 2) return 1;
+  return Math.max(1, Math.ceil((wid * (n - 1)) / Math.max(1, plotWidth)));   // gap between labelled points >= wid
+}
+
+/* in the browser, measure the drawn labels and remove any that touch the last one kept */
+function dropOverlaps(texts) {
+  if (!texts.length || typeof texts[0].getBBox !== 'function') return;
+  let last = null;
+  for (const t of texts) {
+    let b;
+    try { b = t.getBBox(); } catch { return; }
+    if (last && b.x < last.x + last.width + 4) t.remove(); else last = b;
+  }
+}
+
 export function line(host, data, { units = '', height, format } = {}) {
   const { x, series } = data;
   legend(host, series);
@@ -81,12 +101,17 @@ export function line(host, data, { units = '', height, format } = {}) {
   const Y = (v) => height - m.b - ((v - y0) / (y1 - y0 || 1)) * (height - m.t - m.b);
   const g = el('g', { class: 'axis' }, s);
   for (const v of yt) { el('line', { class: 'gridl', x1: m.l, x2: w - m.r, y1: Y(v), y2: Y(v) }, g); el('text', { x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end' }, g).textContent = fmt(v, format); }
-  const every = Math.max(1, Math.ceil(x.length / Math.max(2, Math.floor((w - m.l - m.r) / 70))));
+  const lab = (v) => (/^\d{4}-\d{2}$/.test(v) ? monthLabel(v) : String(v));
+  const every = labelStep(x.map(lab), w - m.l - m.r);
+  const placed = [];
   x.forEach((v, i) => {
     if (i % every !== 0) return;
     const anchor = i === 0 ? 'start' : i + every >= x.length && i === x.length - 1 ? 'end' : 'middle';
-    el('text', { x: X(i), y: height - 4, 'text-anchor': anchor }, g).textContent = /^\d{4}-\d{2}$/.test(v) ? monthLabel(v) : v;
+    const t = el('text', { x: X(i), y: height - 4, 'text-anchor': anchor }, g);
+    t.textContent = lab(v);
+    placed.push(t);
   });
+  dropOverlaps(placed);
   series.forEach((q, k) => {
     const pts = q.values.map((v, i) => (v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`));
     const d = pts.reduce((a, p) => (p ? a + (a.endsWith('|') || !a ? 'M' : 'L') + p : a + '|'), '').replace(/\|/g, '');
