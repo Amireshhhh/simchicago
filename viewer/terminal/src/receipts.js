@@ -46,8 +46,8 @@ export function receiptRows(r, badge) {
   if (r.query) rows.push(['query', `<code>${esc(r.query)}</code>`]);
   rows.push(['data as of', esc(r.data_as_of || 'the portal gives no update time')]);
   if (r.source === 'portal') rows.push(['fetched', `${esc(r.fetched_utc)}, sha256 <code>${esc(r.sha256)}</code>`]);
-  else rows.push(['file', `<code>${esc(r.file)}</code>, sha256 <code>${esc(r.sha256)}</code>`]);
-  for (const a of r.also || []) rows.push(['also', `<code>${esc(a.file)}</code>, sha256 <code>${esc(a.sha256)}</code>`]);
+  else rows.push(['file', `<code>${esc(r.file)}</code>${r.sha256 ? `, sha256 <code>${esc(r.sha256)}</code>` : ''}`]);
+  for (const a of r.also || []) rows.push([a.label || 'also', `<code>${esc(a.file)}</code>${a.sha256 ? `, sha256 <code>${esc(a.sha256)}</code>` : ''}`]);
   if (r.fields) rows.push(['fields', Object.entries(r.fields).map(([k, v]) => `<code>${esc(k)}</code>: ${esc(v)}`).join('<br>')]);
   rows.push(['code', `<code>${esc(r.module)}</code>, commit <code>${esc(String(r.commit).slice(0, 12))}</code>`]);
   if (badge) rows.push(['badge', badgeHtml(badge)]);

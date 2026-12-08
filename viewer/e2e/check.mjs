@@ -1,9 +1,11 @@
 // City Terminal browser checks (docs/TERMINAL_DESIGN.md 9-11). Run after `npm run build`:
-//   node e2e/check.mjs [--screens] [--only=budgets|a11y|screens]
+//   node e2e/check.mjs [--screens] [--only=budgets|a11y|matrix|screens]
 // Budgets: first useful paint < 2.5 s on DevTools "Fast 4G", 100k points median frame interval, no JS bundle
 // > 400 KB gzip, three.js / the simulation bundle requested only in the Lab. Accessibility: axe-core WCAG 2.x A/AA
 // in both themes. Screens: 1440x900 and 390x844, dark and light, written to docs/screens/; console errors,
 // clipped text and overlapping chart labels fail the run. Results: docs/screens/checks.json. Exit 1 on any failure.
+// Matrix: every space of every city loads from its URL with no console error, no missing data file, and every
+// KPI, chart panel and feed card shown has a receipt button; the first receipt on each page must open.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -152,6 +154,56 @@ async function layoutProblems(p) {
     }
     return [...new Set(probs)];
   });
+}
+/* ---------------- every space for every city; every visible number opens a receipt; URLs load the view ---------------- */
+if (want('matrix')) {
+  const ROUTES = ['board/streets', 'board/services', 'board/permits', 'board/transit', 'board/supply', 'board/feed', 'map', 'explore', 'lab', 'sources'];
+  const BROKEN = /could not load|no data file|No sources file|No feed file|No exploratory build|is not in the .* catalog/i;
+  out.results.matrix = {};
+  for (const city of ['chi', 'nyc', 'la']) for (const r of ROUTES) {
+    const h = `#/${city}/${r}`;
+    const p = await page();
+    await p.goto(base + h);
+    await settle(p, r === 'map' ? 4000 : 1500);
+    const res = await p.evaluate(() => {
+      const space = document.querySelector('main') || document.body;
+      const broken = [...document.querySelectorAll('.empty b')].map((b) => b.textContent.trim());
+      const kpis = [...document.querySelectorAll('.kpi .v')];
+      const panels = [...document.querySelectorAll('article.panel[data-id]')];
+      const shown = panels.filter((a) => a.querySelector('svg.chart, table'));
+      return {
+        hash: location.hash,
+        broken,
+        kpis: kpis.length,
+        kpis_without_receipt: kpis.filter((k) => !k.dataset.rc).map((k) => k.textContent.trim()),
+        panels_with_numbers: shown.length,
+        panels_without_receipt: shown.filter((a) => !a.querySelector('[data-a=rc]')).map((a) => a.dataset.id),
+        cards: document.querySelectorAll('.card').length,
+        cards_without_receipt: [...document.querySelectorAll('.card')].filter((c) => !c.querySelector('[data-a=rc]')).length,
+        text: space.innerText.length,
+      };
+    });
+    // open the first receipt the page offers and require a filled receipt drawer
+    const rcBtn = await p.$('.kpi .v[data-rc], [data-a=rc], button[data-rc], #orc');
+    res.receipt_rows = 0;
+    if (rcBtn) {
+      await rcBtn.click().catch(() => {});
+      await p.waitForTimeout(300);
+      res.receipt_rows = await p.evaluate(() => (document.querySelector('#drawer.open') ? document.querySelectorAll('#drawer dl.rc dt').length : 0));
+    }
+    res.console_errors = p._errors;
+    out.results.matrix[h] = res;
+    const tag = `matrix ${h}`;
+    if (res.hash !== h) fail(`${tag}: URL became ${res.hash}`);
+    for (const b of res.broken.filter((b) => BROKEN.test(b))) fail(`${tag}: ${b}`);
+    for (const e of p._errors) fail(`${tag}: console ${e}`);
+    if (res.kpis_without_receipt.length) fail(`${tag}: KPI without receipt: ${res.kpis_without_receipt.join(', ')}`);
+    if (res.panels_without_receipt.length) fail(`${tag}: panel with numbers but no receipt: ${res.panels_without_receipt.join(', ')}`);
+    if (res.cards_without_receipt) fail(`${tag}: ${res.cards_without_receipt} feed cards without receipt`);
+    if (rcBtn && !res.receipt_rows) fail(`${tag}: the first receipt button opened no receipt`);
+    if (res.text < 40) fail(`${tag}: space is empty`);
+    await p.context().close();
+  }
 }
 if (want('screens') || args.includes('--screens')) {
   mkdirSync(SCREENS, { recursive: true });

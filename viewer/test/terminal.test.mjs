@@ -142,3 +142,22 @@ test('axis ticks cover the whole data range (no line drawn above the top tick)',
     assert.ok(t.length <= 7, `${lo}..${hi}: ${t}`);
   }
 });
+
+test('every Lab card has a receipt: module, commit and each input file with its sha256', async () => {
+  globalThis.addEventListener ??= () => {};
+  const { labReceipt } = await import('../terminal/src/lab.js');
+  const { receiptRows, problems } = await import('../terminal/src/receipts.js');
+  const x = { commit: 'c'.repeat(40), archive: { stats2: [{ name: 'stats2-2026-11-13.csv.gz', sha256: 'a'.repeat(64) }, { name: 'stats2-2026-12-06.csv.gz', sha256: 'b'.repeat(64) }] },
+    mirrors: { 'data/raw/mirror/bus_route_daily.csv.gz': 'd'.repeat(64) } };
+  const r = await labReceipt(x, { module: 'simchi.findings.cta.wait', commit: 'e'.repeat(40), inputs: ['stats2', 'data/raw/mirror/bus_route_daily.csv.gz', 'data/transit/stops.json'] }, 'Weekday bus excess wait');
+  assert.deepEqual(r.also.map((a) => [a.label, a.file, a.sha256]), [
+    ['archive stats2', 'stats2-2026-11-13.csv.gz', 'a'.repeat(64)], ['archive stats2', 'stats2-2026-12-06.csv.gz', 'b'.repeat(64)],
+    ['mirror', 'data/raw/mirror/bus_route_daily.csv.gz', 'd'.repeat(64)], ['repository file', 'data/transit/stops.json at commit eeeeeeeeeeee', undefined]]);
+  assert.equal(r.data_as_of, 'archive days 2026-11-13 to 2026-12-06');
+  const { createHash } = await import('node:crypto');
+  assert.equal(r.sha256, createHash('sha256').update('a'.repeat(64) + 'b'.repeat(64) + 'd'.repeat(64)).digest('hex'));
+  const rows = receiptRows(r, 'Exploratory');
+  assert.ok(rows.some(([k, v]) => k === 'code' && v.includes('simchi.findings.cta.wait')));
+  assert.ok(!rows.some(([, v]) => v.includes('undefined')));
+  assert.deepEqual(problems({ title: 'Weekday bus excess wait', badge: 'Exploratory', receipt: r }, { isPublic: false }), []);
+});

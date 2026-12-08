@@ -19,7 +19,7 @@ export async function render(host, ctx, st) {
   const bad = problems({ badge: x.badge, title: x.status, receipt: { source: 'pinned', file: 'build/lab/cta_exploratory.json', sha256: 'archive manifest', title: 'CTA exploratory', module: 'simchi.findings.cta', commit: x.commit } }, { isPublic: false });
   if (bad.length) { lb.innerHTML = `<div class="empty"><b>Withheld</b>${esc(bad.join('; '))}</div>`; return; }
   if (view === 'gaps') return gaps(lb, ctx, x, st);
-  overview(lb, x);
+  overview(lb, x, ctx);
 }
 
 function scalars(o, prefix = '') {
@@ -33,7 +33,22 @@ function scalars(o, prefix = '') {
   return out;
 }
 
-function overview(lb, x) {
+/* receipt of one Lab card: its module and commit, and every input file with its sha256 (archive files from the
+   history-* release manifest, mirrors from their pins; repository files are named at the build commit) */
+export async function labReceipt(x, r = {}, title = '') {
+  const also = [];
+  for (const i of r.inputs || []) {
+    if (x.archive?.[i]) for (const f of x.archive[i]) also.push({ label: `archive ${i}`, file: f.name, sha256: f.sha256 });
+    else if (x.mirrors?.[i]) also.push({ label: 'mirror', file: i, sha256: x.mirrors[i] });
+    else also.push({ label: 'repository file', file: `${i} at commit ${String(r.commit || x.commit).slice(0, 12)}` });
+  }
+  const days = also.map((a) => (/(\d{4}-\d{2}-\d{2})/.exec(a.label.startsWith('archive') ? a.file : '') || [])[1]).filter(Boolean).sort();
+  const hashed = also.filter((a) => a.sha256).map((a) => a.sha256).join('');
+  const sha256 = hashed ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(hashed)))].map((b) => b.toString(16).padStart(2, '0')).join('') : undefined;
+  return { source: 'pinned', title, file: 'lab/cta_exploratory.json; sha256 over the input hashes listed below, in order', sha256, data_as_of: days.length ? `archive days ${days[0]} to ${days.at(-1)}` : undefined, also, module: r.module || 'simchi.findings.cta', commit: r.commit || x.commit };
+}
+
+function overview(lb, x, ctx) {
   const blocks = [['slowdown', 'Bus slowdown on street segments'], ['excess_wait', 'Weekday bus excess wait'], ['trains', "'L' waits by line and hour"],
     ['crash_overlap', 'Bus slowdown and serious crashes, 500 m cells'], ['ridership_check', 'Excess wait and ridership change'], ['route_gaps', 'Bus headway gaps per route and date']];
   lb.innerHTML = BANNER(x.status) + `<p class="units">Built ${esc(x.generated_utc)} from ${Object.values(x.archive || {}).reduce((a, f) => a + f.length, 0)} archive files, commit ${esc(String(x.commit).slice(0, 12))}. Every figure below is printed as computed; none is a finding.</p><div class="cards" id="lc"></div>`;
@@ -44,8 +59,9 @@ function overview(lb, x) {
     const c = document.createElement('article');
     c.className = 'card';
     c.innerHTML = `<div class="meta">${badgeHtml('Exploratory')}<span>${esc(b.receipt?.module || '')}</span></div><h3>${esc(name)}</h3><div class="t"></div>
-      <div class="units">inputs: ${esc((b.receipt?.inputs || []).join(', '))}</div>`;
+      <div class="units">inputs: ${esc((b.receipt?.inputs || []).join(', '))}</div><div><button data-a="rc">receipt</button></div>`;
     table(c.querySelector('.t'), ['figure', 'value'], scalars(b).slice(0, 18));
+    c.querySelector('[data-a=rc]').onclick = async () => ctx.receipt({ title: name, badge: 'Exploratory', receipt: await labReceipt(x, b.receipt, name) });
     box.append(c);
   }
 }
