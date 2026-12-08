@@ -1,0 +1,7 @@
+# Alternative to the container's built-in daemon: system cron on the host, one container run per job.
+# Install with `crontab deploy/collector/crontab` after setting the image name and env file path.
+# Times are UTC (set CRON_TZ=UTC where cron supports it). The poll cadence matches live.yml (one run per 5 minutes).
+CRON_TZ=UTC
+*/5 * * * *  docker run --rm --env-file /etc/simchi/collector.env -v simchi-data:/data simchi-collector python -m simchi.collect poll    >> /var/log/simchi-poll.log 2>&1
+37 7 * * *   docker run --rm --env-file /etc/simchi/collector.env -v simchi-data:/data simchi-collector python -m simchi.collect archive >> /var/log/simchi-archive.log 2>&1
+17 8 * * *   docker run --rm --env-file /etc/simchi/collector.env -v simchi-data:/data simchi-collector python -m simchi.collect backup --from /data --to "$BACKUP_URL" >> /var/log/simchi-backup.log 2>&1

@@ -1,0 +1,39 @@
+name: Collection watch (read-only alerts)
+
+# Health check of the CTA collection: live.yml runs, archive.yml runs and the history-* release assets
+# (simchi/collect/watch.py). Read-only towards the collection: it changes no workflow, run, artifact or
+# release. Alerts go to a GitHub issue labelled collection-alert when the repository variable ALERT_ISSUES is
+# "on", and/or to a webhook when the secret ALERT_WEBHOOK_URL is set; with neither, problems are only logged.
+on:
+  schedule:
+    - cron: "47 * * * *"
+  workflow_run:
+    workflows: ["Polling archive (append-only)"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: collection-watch
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check live.yml, archive.yml and archive coverage (standard library only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_ISSUES: ${{ vars.ALERT_ISSUES }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          PYTHONPATH: .
+        run: python -m simchi.collect watch
