@@ -358,8 +358,17 @@ MIT, © 2026 Amirreza Eshraghi.
 
 ## City Terminal, exploratory CTA findings, portable collection
 
-- `viewer/terminal/`: the City Terminal for the open-data portals of Chicago, New York City and Los Angeles
-  (`npm run build` copies it to `viewer/dist/terminal/`).
+- **City Terminal** (`viewer/terminal/`, design in `docs/TERMINAL_DESIGN.md`): four spaces for the open-data
+  portals of Chicago, New York City and Los Angeles. Board (five boards per city, findings feed, compare mode),
+  Map (MapLibre + self-hosted Protomaps PMTiles basemap + deck.gl layers), Explore (every dataset, typed filters,
+  live anonymous SODA queries, DuckDB-WASM over the build's Parquet tables), Lab (the simulation, exploratory CTA
+  findings). Command bar on `/` or `Ctrl+K`; every view is a URL; every number has a receipt.
+  - data: `python -m simchi.terminal build --out build/terminal` (needs the portals; set `SOCRATA_APP_TOKEN` to send
+    an app token, server side only). In CI, `terminal-data.yml` runs it, extracts the basemap and appends both to the
+    branch `terminal-data`; `pages.yml` reads that branch when it deploys.
+  - site: `cd viewer && TERMINAL_DATA=../build/terminal TERMINAL_BASEMAP=<dir with basemap/YYYYMMDD/> npm run build`
+  - checks: `cd viewer && node e2e/check.mjs` (first paint on Fast 4G, frame rate with 100k points, bundle sizes,
+    three.js only in the Lab, axe WCAG AA in both themes, clipped or overlapping text, screenshots to `docs/screens/`).
 - `python -m simchi.findings.cta --archive DIR [--download]`: exploratory CTA findings from the polling archive
   (badge *Exploratory*, written to `build/lab/`, never public; see `docs/EVALUATION.md`, W8).
 - `simchi.collect` and `deploy/collector/`: the poller and archiver in a container writing to local disk or an

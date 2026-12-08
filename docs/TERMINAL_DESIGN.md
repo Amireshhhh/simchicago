@@ -47,7 +47,7 @@ Opened with `/` or `Ctrl+K` (`Cmd+K` on macOS). Grammar (case-insensitive; `..` 
 | `compare chi nyc` | Board in split view, same board for both cities |
 | `map crashes 2024..2025 hex` | Map: crash layer of the current city, years 2024-2025, H3 hexagons (`hex`, `choropleth`, `points`, `cluster`) |
 | `map 311 rodents ward` | Map: 311 requests whose type matches "rodent", choropleth by ward (Chicago) / community board (NYC) / council district (LA) |
-| `route 66 gaps 30d` | Lab: the exploratory headway gaps of CTA route 66 over the last 30 days of archive |
+| `route 66 gaps 30d` | Lab: the exploratory headway gaps of CTA route 66 over the last 30 days of archive (gap: headway longer than `simchi.transit.reliability.GAP` times the date's scheduled headway; `simchi/findings/cta/gaps.py`) |
 | `ds <id>` | Explore: open dataset `<id>` of the current city (`abcd-1234`) |
 | `ds search <words>` | Explore: catalog search across the three cities |
 | `find <topic>` | findings feed filtered by topic |
@@ -146,7 +146,16 @@ from the committed catalogs (`data/portal/catalog*.json.gz`).
 | Data supply | catalog: datasets on schedule, late, overdue; most viewed; recently updated | same | same |
 
 Map layers, per city: crashes (points, clusters, H3 hexagons, choropleth by ward / borough / area), 311
-requests by type, permits; Chicago adds CTA routes and the live vehicle snapshot with trails (latest 5 polls).
+requests by type, permits; Chicago adds CTA routes and the live vehicle snapshot with trails (the polls in the
+published snapshot, `live/latest.json`, placed with the UTM inverse in `viewer/src/core.js`).
+
+Map file formats (written by `simchi.terminal.build`): crash points as little-endian float32 records
+`[lon, lat, month index, serious]` (`crashes_points.f32`, read without a Parquet reader so the Map never loads
+DuckDB), H3 counts per resolution 7-9 and month (`crashes_hex.json`), area tables as indexed rows
+(`<kind>_areas.json`); the same tables as Parquet for Explore. Clusters are circles at H3 cell centres one
+resolution coarser than the hexagon view. Crash choropleths are computed in the browser (point in polygon with
+bounding-box prefilter). Colour bins: four steps on the square root of the count, one maximum over every visible
+map (split view: the selected period and the period of the same length before it, cameras locked).
 
 ## 8. Data architecture
 
@@ -172,7 +181,7 @@ requests by type, permits; Chicago adds CTA routes and the live vehicle snapshot
 | budget | limit | how measured |
 |---|---|---|
 | first useful paint, Board | < 2.5 s on Fast 4G | the DevTools "Fast 4G" preset (front_end/core/sdk/NetworkManager.ts: download 9 Mbit/s × 0.9, upload 1.5 Mbit/s × 0.9, latency 165 ms) applied through the Chrome DevTools Protocol, empty cache, no CPU throttling; time until the first panel's chart is in the DOM |
-| map frame rate | 60 fps median with 100,000 points | deck.gl ScatterplotLayer, frames counted with `requestAnimationFrame` over 5 s of panning |
+| map frame rate | 60 fps median with 100,000 points | `terminal/perf.html`: deck.gl ScatterplotLayer over MapLibre, `requestAnimationFrame` intervals over 5 s of panning. Meaningful only with a GPU: when the browser renders WebGL in software (SwiftShader, llvmpipe: GitHub-hosted runners and headless containers) the number is recorded under `not_verified`, not as a pass or a fail |
 | JS bundle size | no bundle > 400 KB gzip | esbuild metafile, gzip level 9 |
 | 3D only in Lab | three.js never requested outside the Lab | Playwright network log per space |
 
