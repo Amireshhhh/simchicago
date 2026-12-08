@@ -21,7 +21,7 @@ import pyarrow.parquet as pq
 from simchi.paths import DATA
 
 from . import receipts as R
-from .boards import CITY_NAME, STREETS, Ctx, src
+from .boards import CITY_NAME, STREETS, Ctx, src, windowed
 from .stats import last_complete_month, month_add, month_range
 
 MODULE = "simchi.terminal.maplayers"
@@ -46,22 +46,6 @@ def _f(x):
         return float(x)
     except (TypeError, ValueError):
         return None
-
-
-def windowed(ctx: Ctx, city: str, ds: str, mlist: list[str], window: int, params, fields: list[str], dt: str):
-    """Runs params(where) once per `window` months of mlist (where = the date range on field dt) and returns all
-    rows with one receipt: the first window's query, the number of windows, and a sha256 over every response."""
-    rows, recs = [], []
-    for i in range(0, len(mlist), window):
-        a, b = mlist[i], month_add(mlist[min(i + window, len(mlist)) - 1], 1)
-        r, rec = ctx.query(city, ds, params(f"{dt} >= '{a}-01T00:00:00' AND {dt} < '{b}-01T00:00:00'"), fields, paged=True)
-        rows += r
-        recs.append(rec)
-    rec = dict(recs[0])
-    if len(recs) > 1:
-        rec["query"] = f"{recs[0]['query']} (and {len(recs) - 1} more windows of {window} month{'s' if window > 1 else ''}; sha256 over all responses)"
-        rec["sha256"] = hashlib.sha256("".join(x["sha256"] for x in recs).encode()).hexdigest()
-    return rows, rec
 
 
 def crash_points(ctx: Ctx, city: str, months: int = 24, window: int = 1):

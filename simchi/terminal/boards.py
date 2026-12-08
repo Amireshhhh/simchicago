@@ -14,7 +14,7 @@ import hashlib
 import json
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 from simchi.paths import DATA, REPORTS, ROOT
 
@@ -120,16 +120,38 @@ def src(ctx, city, ds) -> str:
     return f"{d['name'] if d else ds} ({soda.DOMAINS[city]}, {ds})"
 
 
-def monthly(ctx, city, ds, date_field, n, extra_where=None, fields=()):
+def combine(recs: list, what: str) -> dict:
+    """One receipt for several queries of one dataset: the first query, how many more, and a sha256 over every
+    response's sha256 in order."""
+    rec = dict(recs[0])
+    if len(recs) > 1:
+        rec["query"] = f"{recs[0]['query']} (and {len(recs) - 1} more {what}; sha256 over all responses)"
+        rec["sha256"] = hashlib.sha256("".join(x["sha256"] for x in recs).encode()).hexdigest()
+    return rec
+
+
+def windowed(ctx, city: str, ds: str, mlist: list, window: int, params, fields: list, dt: str):
+    """Runs params(where) once per `window` months of mlist (where = the date range on field dt); all rows, one
+    receipt. Used where one query over the whole range failed on the portal (HTTP 500/503, read timeouts)."""
+    rows, recs = [], []
+    for i in range(0, len(mlist), window):
+        a, b = mlist[i], month_add(mlist[min(i + window, len(mlist)) - 1], 1)
+        r, rec = ctx.query(city, ds, params(f"{dt} >= '{a}-01T00:00:00' AND {dt} < '{b}-01T00:00:00'"), fields, paged=True)
+        rows += r
+        recs.append(rec)
+    return rows, combine(recs, f"windows of {window} month{'s' if window > 1 else ''}")
+
+
+def monthly(ctx, city, ds, date_field, n, extra_where=None, fields=(), window=None):
+    """Counts per month for the n complete months to the last one; window=k runs one query per k months."""
     end = last_complete_month(ctx.today)
-    start = month_range(end, n)[0]
-    w = f"{date_field} >= '{start}-01T00:00:00' AND {date_field} < '{month_add(end, 1)}-01T00:00:00'"
-    if extra_where:
-        w += f" AND ({extra_where})"
-    rows, rec = ctx.query(city, ds, {"$select": f"date_trunc_ym({date_field}) AS m, count(*) AS n", "$where": w,
-                                     "$group": "m", "$order": "m", "$limit": 5000}, [date_field, *fields])
+    mlist = month_range(end, n)
+    extra = f" AND ({extra_where})" if extra_where else ""
+    rows, rec = windowed(ctx, city, ds, mlist, window or n,
+                         lambda w: {"$select": f"date_trunc_ym({date_field}) AS m, count(*) AS n", "$where": w + extra,
+                                    "$group": "m", "$order": "m", "$limit": 5000}, [date_field, *fields], date_field)
     s = {r["m"][:7]: int(float(r["n"])) for r in rows if r.get("m")}
-    return {m: s.get(m, 0) for m in month_range(end, n)}, rec, end
+    return {m: s.get(m, 0) for m in mlist}, rec, end
 
 
 def yoy(series: dict, end: str):
@@ -217,7 +239,7 @@ def services(ctx: Ctx, city: str) -> list:
     out = []
 
     def volume():
-        s, rec, end = monthly(ctx, city, c["ds"], c["created"], 36)
+        s, rec, end = monthly(ctx, city, c["ds"], c["created"], 36, window=1)   # 311 sets are the largest on both portals
         a, p, ch = yoy(s, end)
         by_m = defaultdict(list)
         for m, v in s.items():
@@ -237,9 +259,18 @@ def services(ctx: Ctx, city: str) -> list:
         if not types:
             raise RuntimeError("no requests in the last 90 days")
         tw = " OR ".join(f"{c['type']} = {soda.quote(t)}" for t in types)
-        pairs, rec2 = ctx.query(city, c["ds"], {"$select": f"{c['type']} AS k, date_trunc_ymd({c['created']}) AS a, date_trunc_ymd({c['closed']}) AS z, count(*) AS n",
-                                                "$where": f"{w} AND ({tw})", "$group": "k, a, z", "$order": "k, a, z"},
-                                [c["type"], c["created"], c["closed"]], paged=True)
+        # the 90 days in windows of 15 days created (one 90-day query timed out on both 311 sets on 2026-12-08)
+        pairs, recs = [], []
+        d0 = date.fromisoformat(start)
+        for k in range(0, 90, 15):
+            a, z = d0 + timedelta(days=k), d0 + timedelta(days=min(k + 15, 90))
+            wk = f"{c['created']} >= '{a}T00:00:00' AND {c['created']} < '{z}T00:00:00'"
+            r, rc = ctx.query(city, c["ds"], {"$select": f"{c['type']} AS k, date_trunc_ymd({c['created']}) AS a, date_trunc_ymd({c['closed']}) AS z, count(*) AS n",
+                                              "$where": f"{wk} AND ({tw})", "$group": "k, a, z", "$order": "k, a, z"},
+                              [c["type"], c["created"], c["closed"]], paged=True)
+            pairs += r
+            recs.append(rc)
+        rec2 = combine(recs, "windows of 15 days created")
         rows = []
         for t in types:
             pr = [p for p in pairs if p.get("k") == t]
@@ -256,7 +287,7 @@ def services(ctx: Ctx, city: str) -> list:
     out.append(guarded(close_times, city, b, "close", "Time to close by request type"))
 
     def backlog():
-        s, rec, end = monthly(ctx, city, c["ds"], c["created"], 12, f"{c['closed']} IS NULL", [c["closed"]])
+        s, rec, end = monthly(ctx, city, c["ds"], c["created"], 12, f"{c['closed']} IS NULL", [c["closed"]], window=1)
         tot = sum(s.values())
         return panel(city, b, "backlog", "columns", f"{fmt_int(tot)} requests from the last 12 months are still open",
                      "open requests by month created", src(ctx, city, c["ds"]), "Measured", rec, line_data(s, "still open"),

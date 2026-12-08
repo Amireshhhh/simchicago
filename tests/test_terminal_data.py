@@ -161,10 +161,11 @@ def handler(city, ds, p):
     if sel.startswith("sr_type AS k, count(*)") or sel.startswith("complaint_type AS k, count(*)"):
         return [{"k": "Graffiti", "n": "50"}, {"k": "Pothole", "n": "40"}]
     if "AS a, date_trunc_ymd" in sel and ("sr_type" in sel or "complaint_type" in sel):
-        return [{"k": "Graffiti", "a": "2026-11-01T00:00:00.000", "z": "2026-11-03T00:00:00.000", "n": "3"},
-                {"k": "Graffiti", "a": "2026-11-01T00:00:00.000", "z": "2026-11-11T00:00:00.000", "n": "1"},
-                {"k": "Graffiti", "a": "2026-11-02T00:00:00.000", "n": "4"},
-                {"k": "Pothole", "a": "2026-11-01T00:00:00.000", "z": "2026-11-01T00:00:00.000", "n": "2"}]
+        lo, hi = re.findall(r"'(\d{4}-\d{2}-\d{2})T", p["$where"])[:2]   # the portal applies the created-date window
+        return [r for r in [{"k": "Graffiti", "a": "2026-11-01T00:00:00.000", "z": "2026-11-03T00:00:00.000", "n": "3"},
+                            {"k": "Graffiti", "a": "2026-11-01T00:00:00.000", "z": "2026-11-11T00:00:00.000", "n": "1"},
+                            {"k": "Graffiti", "a": "2026-11-02T00:00:00.000", "n": "4"},
+                            {"k": "Pothole", "a": "2026-11-01T00:00:00.000", "z": "2026-11-01T00:00:00.000", "n": "2"}] if lo <= r["a"][:10] < hi]
     if " AS k, count(*)" in sel:
         return [{"k": "27", "n": "500"}, {"k": "42", "n": "300"}, {"k": None, "n": "1"}]
     if "processing_time AS v" in sel:
@@ -203,6 +204,18 @@ def test_services_close_time_median_and_open_share():
     assert rows["Pothole"]["value"] == 0
     assert ps["close"]["title"].startswith("Of the 10 most requested types, Graffiti takes longest to close: median 2 days")
     assert ps["area"]["data"]["rows"][0] == {"label": "27", "value": 500}
+    # 311 is queried in windows: 36 one-month windows for volume, 12 for the open backlog, six 15-day windows of
+    # created dates covering the 90 days for time to close; each receipt names the windows and hashes every response
+    ctx = FakeCtx(handler)
+    ps = {p["id"].split(".")[-1]: p for p in B.services(ctx, "chi")}
+    sels = [q[2]["$select"] for q in ctx.calls]
+    assert sum(s.startswith("date_trunc_ym(created_date)") for s in sels) == 36 + 12
+    pw = [q[2]["$where"] for q in ctx.calls if "AS a, date_trunc_ymd" in q[2]["$select"]]
+    assert len(pw) == 6 and pw[0].startswith("created_date >= '2026-09-09T00:00:00' AND created_date < '2026-09-24T00:00:00'")
+    assert pw[-1].startswith("created_date >= '2026-11-23T00:00:00' AND created_date < '2026-12-08T00:00:00'")
+    assert "(and 5 more windows of 15 days created; sha256 over all responses)" in ps["close"]["receipt"]["query"]
+    assert "(and 35 more windows of 1 month; sha256 over all responses)" in ps["volume"]["receipt"]["query"]
+    assert ps["close"]["receipt"]["sha256"] == hashlib.sha256(("b" * 64 * 6).encode()).hexdigest()
     la = B.services(FakeCtx(handler), "la")
     assert len(la) == 1 and la[0]["reason"].startswith("not published by this city: no current 311")
 
