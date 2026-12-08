@@ -137,7 +137,7 @@ async function layoutProblems(p) {
     const probs = [];
     const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
     for (const e of document.querySelectorAll('h1,h2,h3,button,.badge,.kpi .v,.kpi .l,.tabs button,label,.units,.lbl')) {
-      if (!vis(e) || e.closest('.ticker') || e.closest('.drawer:not(.open)')) continue;
+      if (!vis(e) || e.classList.contains('sr') || e.closest('.ticker') || e.closest('.drawer:not(.open)')) continue;
       const s = getComputedStyle(e);
       if ((s.overflow === 'hidden' || s.textOverflow === 'ellipsis' || s.whiteSpace === 'nowrap') && e.scrollWidth > e.clientWidth + 1) probs.push(`clipped: ${e.tagName} "${e.textContent.trim().slice(0, 40)}"`);
       const r = e.getBoundingClientRect();

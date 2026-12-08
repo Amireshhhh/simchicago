@@ -74,7 +74,11 @@ export function line(host, data, { units = '', height = 180, format } = {}) {
   const g = el('g', { class: 'axis' }, s);
   for (const v of yt) { el('line', { class: 'gridl', x1: m.l, x2: w - m.r, y1: Y(v), y2: Y(v) }, g); el('text', { x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end' }, g).textContent = fmt(v, format); }
   const every = Math.max(1, Math.ceil(x.length / Math.max(2, Math.floor((w - m.l - m.r) / 70))));
-  x.forEach((v, i) => { if (i % every === 0) el('text', { x: X(i), y: height - 4, 'text-anchor': 'middle' }, g).textContent = /^\d{4}-\d{2}$/.test(v) ? monthLabel(v) : v; });
+  x.forEach((v, i) => {
+    if (i % every !== 0) return;
+    const anchor = i === 0 ? 'start' : i + every >= x.length && i === x.length - 1 ? 'end' : 'middle';
+    el('text', { x: X(i), y: height - 4, 'text-anchor': anchor }, g).textContent = /^\d{4}-\d{2}$/.test(v) ? monthLabel(v) : v;
+  });
   series.forEach((q, k) => {
     const pts = q.values.map((v, i) => (v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`));
     const d = pts.reduce((a, p) => (p ? a + (a.endsWith('|') || !a ? 'M' : 'L') + p : a + '|'), '').replace(/\|/g, '');
@@ -115,7 +119,7 @@ export function columns(host, data, { units = '', height = 170, format } = {}) {
     const r = el('rect', { x: m.l + i * bw + 1, width: Math.max(1, bw - 2), y: Math.min(Y(v), Y(0)), height: Math.abs(Y(0) - Y(v)), fill: SERIES[0], rx: 2 }, s);
     r.addEventListener('pointermove', (ev) => tip(`<b>${esc(monthLabel(lab))}</b><br>${esc(series[0].name)}: <b>${full(vals[i])}</b><br><span class="units">${esc(units)}</span>`, ev));
     r.addEventListener('pointerleave', () => tip(null));
-    if (i % every === 0) el('text', { x: m.l + i * bw + bw / 2, y: height - 4, 'text-anchor': 'middle' }, g).textContent = monthLabel(lab);
+    if (i % every === 0) el('text', { x: i === 0 ? m.l : m.l + i * bw + bw / 2, y: height - 4, 'text-anchor': i === 0 ? 'start' : 'middle' }, g).textContent = monthLabel(lab);
   });
 }
 
