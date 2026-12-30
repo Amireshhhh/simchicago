@@ -77,6 +77,24 @@ def test_archive_never_uploads_a_partial_day_and_throttles():
     assert i_skip < i_upload and "incomplete=1" in text and "gh api rate_limit" in text
 
 
+
+def test_archive_reads_failed_live_runs_too(tmp_path):
+    """A live.yml run saves its vehicles artifact before the publish step; a run whose publish failed still
+    holds that day's polls. The archive lists success and failure runs, each id once (12-09 to 12-30 every run
+    failed at the publish step and a success-only list archived nothing)."""
+    import os
+    import re
+    import subprocess
+    text = (WF / "archive.yml").read_text()
+    block = re.search(r"\n\s*(ids=\$\( \{.*?\| sort -un\))", text, re.S).group(1)
+    fake = tmp_path / "gh"
+    fake.write_text('#!/bin/sh\ncase "$*" in *"-s success"*) printf "10\\n12\\n";; *"-s failure"*) printf "11\\n12\\n";; esac\n')
+    fake.chmod(0o755)
+    out = subprocess.run(["bash", "-c", f'{block}\necho $ids'], capture_output=True, text=True, check=True,
+                         env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "o/r", "prev": "a", "next": "b"})
+    assert out.stdout.split() == ["10", "11", "12"]
+    assert "for id in $ids; do" in text
+
 def _size_check_script():
     import yaml
     wf = yaml.safe_load((WF / "terminal-data.yml").read_text())

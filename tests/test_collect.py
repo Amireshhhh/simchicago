@@ -145,12 +145,33 @@ def test_watch_check():
     # no live problem (success 30 min ago), the cancelled archive run is ignored; dates up to now - 2 days must exist
     assert [x.split(" missing")[0] for x in p] == ["coverage: stats2-2026-11-20", "coverage: stats2-2026-12-02", "coverage: stats2-2026-12-04",
                                                    "coverage: stats2-2026-12-05", "coverage: stats2-2026-12-06"]
-    assert p[0].endswith("(18 days old) URGENT: run artifacts expire at 14 days") and "URGENT" not in p[1]
+    assert p[0].endswith("(18 days old) LOST: its run artifacts expired at 14 days") and "URGENT" not in p[1]
     assert "2026-12-07" not in " ".join(p)                                             # inside the 2-day lag
     p = watch.check([_run("2026-12-08T09:00:00Z")], [_run("2026-12-08T07:37:00Z", "failure")], [], now)
     assert p[0].startswith("live: no successful live.yml run in the last 2 h (last success: 2026-12-08 09:00 UTC)")
     assert p[1].startswith("archive: latest archive.yml run failed")
 
+
+
+def test_watch_marks_expired_dates_lost_and_fails_only_on_fixable_problems(monkeypatch, capsys):
+    now = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)
+    names = [f"stats2-2026-12-0{d}.csv.gz" for d in range(1, 9)]              # archived up to 12-08, as on 2026-12-30
+    p = watch.check([_run("2026-12-30T11:55:00Z")], [_run("2026-12-30T07:37:00Z")], names, now)
+    by = {x.split(" missing")[0][len("coverage: stats2-"):]: x for x in p}
+    assert sorted(by) == [f"2026-12-{d:02d}" for d in range(9, 29)]
+    assert by["2026-12-15"].endswith("(15 days old) LOST: its run artifacts expired at 14 days")
+    assert by["2026-12-16"].endswith("(14 days old) URGENT: run artifacts expire at 14 days")
+    assert "URGENT" not in by["2026-12-21"] and "LOST" not in by["2026-12-21"]
+    assert watch.actionable(p) == [by[f"2026-12-{d:02d}"] for d in range(16, 29)]
+    # the CLI exits 1 while something can be fixed, 0 when only lost dates remain
+    fetched = {"v": ([_run("2026-12-30T11:55:00Z")], [_run("2026-12-30T07:37:00Z")], names)}
+    monkeypatch.setattr(watch, "fetch", lambda repo, tok: fetched["v"])
+    monkeypatch.setattr(watch, "now_utc", lambda: now)
+    monkeypatch.setattr(alert, "send", lambda problems: [])
+    assert cli.main(["watch", "--repo", "o/r"]) == 1
+    fetched["v"] = (fetched["v"][0], fetched["v"][1], names + [f"stats2-2026-12-{d:02d}.csv.gz" for d in range(16, 29)])
+    assert cli.main(["watch", "--repo", "o/r"]) == 0
+    assert "LOST" in capsys.readouterr().out
 
 def test_alert_issue_opens_once_then_comments_only_on_change():
     calls, state = [], {"issues": [], "comments": []}
@@ -201,10 +222,13 @@ def test_daemon_refuses_without_enable_and_keeps_schedule(tmp_path):
 
 
 def test_collection_workflows_unchanged():
-    """live.yml and archive.yml must keep running unchanged until the owner moves hosting (bytes as on main at bb47ea0)."""
+    """live.yml and archive.yml must keep running unchanged until the owner moves hosting. live.yml: bytes as on main
+    at bb47ea0. archive.yml: changed once, on the owner's request of 2026-12-30 to fix the failing runs, so that it
+    saves again (it also reads live.yml runs whose publish step failed after their artifact was kept, and the W3 job
+    retries Overpass); still append-only (test_workflows.py)."""
     h = lambda n: hashlib.sha256((WF / n).read_bytes()).hexdigest()
     assert h("live.yml") == "255c3ca49c49f332eb96ea50a9c3bf419556c94182532581487dde460773aa3e"
-    assert h("archive.yml") == "d922a624d5a11fd45d4cb13e2123337204d8a65b303e1f3d052e6fe4cf4df80d"
+    assert h("archive.yml") == "0be52519845fab6905f3c6d1b09cb32025076c0b75d20e241ae05c35afde4e5f"
 
 
 def test_watch_and_backup_workflows_cannot_change_collected_data():
