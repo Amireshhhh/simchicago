@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, existsSync, readFileSync, writeFileSync, rmSync, rea
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
+import { copyTree, symlinks } from './copytree.mjs';
 
 mkdirSync('dist/data', { recursive: true });
 await build({ entryPoints: ['src/main.js'], bundle: true, format: 'esm', target: 'es2022', minify: true, outfile: 'dist/app.js', logLevel: 'info' });
@@ -48,7 +49,7 @@ mkdirSync(`${T}/duckdb`, { recursive: true });
 for (const f of ['duckdb-eh.wasm', 'duckdb-mvp.wasm', 'duckdb-browser-eh.worker.js', 'duckdb-browser-mvp.worker.js']) cpSync(`node_modules/@duckdb/duckdb-wasm/dist/${f}`, `${T}/duckdb/${f}`);
 const tdata = process.env.TERMINAL_DATA || '../build/terminal';
 mkdirSync(`${T}/data/lab`, { recursive: true });
-if (existsSync(`${tdata}/index.json`)) cpSync(tdata, `${T}/data`, { recursive: true, filter: (p) => !p.endsWith('build.log') && !p.endsWith('chicago_findings.json') && !/[\/]checks([\/]|$)/.test(p) });
+if (existsSync(`${tdata}/index.json`)) copyTree(tdata, `${T}/data`, (p) => !p.endsWith('build.log') && !p.endsWith('chicago_findings.json') && !/[\/]checks([\/]|$)/.test(p));
 else console.warn(`terminal data missing at ${tdata}: run python -m simchi.terminal build --out ${tdata}`);
 // the pinned catalogs Explore lists, with each file's sha256 and the commit it was taken from (Explore's receipt)
 const catPins = {};
@@ -70,7 +71,7 @@ if (bmRoot && existsSync(bmRoot)) {
   const dates = readdirSync(bmRoot).filter((d) => /^\d{8}$/.test(d)).sort();
   if (dates.length) {
     const src = `${bmRoot}/${dates[dates.length - 1]}`;
-    cpSync(src, `${T}/basemap`, { recursive: true });
+    copyTree(src, `${T}/basemap`);
     const man = JSON.parse(readFileSync(`${src}/manifest.json`, 'utf8'));
     writeFileSync(`${T}/data/basemap.json`, JSON.stringify({ available: true, date: dates[dates.length - 1], ...man }));
   }
@@ -78,3 +79,5 @@ if (bmRoot && existsSync(bmRoot)) {
 const gz = Object.entries(tb.metafile.outputs).filter(([f]) => f.endsWith('.js')).map(([f]) => [f, gzipSync(readFileSync(f), { level: 9 }).length]);
 for (const [f, n] of gz.sort((a, b) => b[1] - a[1]).slice(0, 6)) console.log(`${f} ${(n / 1024).toFixed(1)} KB gz`);
 console.log('dist/terminal (City Terminal)');
+const links = symlinks('dist');
+if (links.length) { console.error(`dist holds ${links.length} symlink(s), e.g. ${links[0]}: the site must hold files only`); process.exit(1); }

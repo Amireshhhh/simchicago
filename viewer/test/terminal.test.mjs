@@ -206,3 +206,24 @@ test('Explore shows portal descriptions as plain text', async () => {
   assert.equal(plainText('<b> Note: As of 5/20/2026 we added X.</b> -- Crash &amp; data'), 'Note: As of 5/20/2026 we added X. -- Crash & data');
   assert.equal(plainText('a &lt;script&gt; b'), 'a <script> b');   // decoded, then escaped by esc() where shown
 });
+
+test('the main site links to the City Terminal (published at terminal/ next to it)', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<a href="terminal\/"[^>]*>.*City Terminal<\/a>/);
+  assert.match(readFileSync(new URL('../src/overview.js', import.meta.url), 'utf8'), /<a class="btn" href="terminal\/">City Terminal/);
+  assert.match(readFileSync(new URL('../build.mjs', import.meta.url), 'utf8'), /const T = 'dist\/terminal'/);
+});
+
+test('site copies hold files, not symlinks (a relative link would become an absolute path into the source)', async () => {
+  const { copyTree, symlinks } = await import('../copytree.mjs');
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const t = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-'));
+  fs.mkdirSync(`${t}/src/a`, { recursive: true }); fs.mkdirSync(`${t}/src/b`);
+  fs.writeFileSync(`${t}/src/a/f.pbf`, 'glyphs'); fs.symlinkSync('../a/f.pbf', `${t}/src/b/f.pbf`);
+  assert.deepEqual(symlinks(`${t}/src`), [`${t}/src/b/f.pbf`]);
+  copyTree(`${t}/src`, `${t}/dst`);
+  fs.rmSync(`${t}/src`, { recursive: true });            // as in live.yml: the cached site without its source
+  assert.deepEqual(symlinks(`${t}/dst`), []);
+  assert.equal(fs.readFileSync(`${t}/dst/b/f.pbf`, 'utf8'), 'glyphs');
+  fs.rmSync(t, { recursive: true });
+});

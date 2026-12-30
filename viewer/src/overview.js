@@ -25,7 +25,7 @@ export function renderOverview(root, I, D) {
       <p class="eyebrow">CTA digital twin · Chicago</p>
       <h1>See how the city moves,<br><span class="grad">and what would move it more.</span></h1>
       <p class="lede">SimChicago couples the real CTA network and ridership with a calibrated synthetic Chicago of ${D ? fmt(D.meta.represented_population) : '2.6M'} residents, and tests it against held-out data with criteria fixed in advance; failures are reported, not redefined.</p>
-      <div class="ov-ctas"><a class="btn primary" href="#insights">Explore the insights</a><a class="btn" href="#simulate">Run the simulation</a><a class="btn ghost" href="#live">Live CTA</a></div>
+      <div class="ov-ctas"><a class="btn primary" href="#insights">Explore the insights</a><a class="btn" href="#simulate">Run the simulation</a><a class="btn ghost" href="#live">Live CTA</a><a class="btn" href="terminal/">City Terminal: Chicago, NYC, LA</a></div>
       <div class="ov-meta"><span><b>${nPass}/${V.length}</b> validation checks pass</span><span><b>${R ? esc(R.period[1]) : '–'}</b> latest ridership</span><span><b>${n.stations ?? '–'}</b> 'L' stations</span></div>
     </div>
     <div class="ov-cards">${cards.map((c, i) => `<a class="ocard" href="${c.go}" style="animation-delay:${120 + i * 70}ms">

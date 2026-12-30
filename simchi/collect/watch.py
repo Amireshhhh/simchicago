@@ -5,7 +5,10 @@ Problems reported:
   archive   the latest completed archive.yml run concluded 'failure' (a 'cancelled' run is replaced by a newer one);
   coverage  a UTC date from the first archived date up to `lag_days` (2) days ago has no stats2 file; flagged
             URGENT when it is `urgent_days` (10) or more days old, because live.yml artifacts expire after 14 days
-            and the date can then never be archived.
+            and the date can then never be archived; LOST from `expire_days` (15) days old, when the last of
+            its runs (which reach into the next day) has expired.
+`actionable` keeps the problems something can still fix; `python -m simchi.collect watch` exits 1 when there is
+one, so the run shows as failed (and GitHub notifies the owner) instead of only logging it.
 """
 from __future__ import annotations
 
@@ -18,7 +21,7 @@ def _t(s: str) -> datetime:
 
 
 def check(live_runs: list[dict], archive_runs: list[dict], asset_names: list[str], now: datetime,
-          live_gap_h: float = 2, lag_days: int = 2, urgent_days: int = 10) -> list[str]:
+          live_gap_h: float = 2, lag_days: int = 2, urgent_days: int = 10, expire_days: int = 15) -> list[str]:
     out = []
     ok = [_t(r["run_started_at"]) for r in live_runs if r.get("conclusion") == "success"]
     if not ok or now - max(ok) > timedelta(hours=live_gap_h):
@@ -35,9 +38,15 @@ def check(live_runs: list[dict], archive_runs: list[dict], asset_names: list[str
         while d <= end:
             if d.isoformat() not in have:
                 age = (today - d).days
-                out.append(f"coverage: stats2-{d} missing ({age} days old){' URGENT: run artifacts expire at 14 days' if age >= urgent_days else ''}")
+                note = (" LOST: its run artifacts expired at 14 days" if age >= expire_days
+                        else " URGENT: run artifacts expire at 14 days" if age >= urgent_days else "")
+                out.append(f"coverage: stats2-{d} missing ({age} days old){note}")
             d += timedelta(days=1)
     return out
+
+
+def actionable(problems: list[str]) -> list[str]:
+    return [p for p in problems if " LOST:" not in p]
 
 
 def fetch(repo: str, token: str | None, req=None) -> tuple[list, list, list]:

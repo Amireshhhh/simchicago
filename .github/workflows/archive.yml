@@ -74,7 +74,12 @@ jobs:
             rm -rf art && mkdir -p art out
             prev=$(date -u -d "$d -1 day" +%Y-%m-%d); next=$(date -u -d "$d +1 day" +%Y-%m-%d)
             incomplete=0; n=0
-            for id in $(gh run list -R "$GITHUB_REPOSITORY" -w live.yml -s success -L 1000 --created "$prev..$next" --json databaseId -q '.[].databaseId'); do
+            # every completed live.yml run that saved a vehicles artifact: the artifact is kept before the site is
+            # published, so a run whose publish step failed still holds that day's polls (12-09 to 12-30: every run failed
+            # at the publish step and the success-only list archived nothing)
+            ids=$( { gh run list -R "$GITHUB_REPOSITORY" -w live.yml -s success -L 1000 --created "$prev..$next" --json databaseId -q '.[].databaseId'
+                     gh run list -R "$GITHUB_REPOSITORY" -w live.yml -s failure -L 1000 --created "$prev..$next" --json databaseId -q '.[].databaseId'; } | sort -un)
+            for id in $ids; do
               # stay under the token's API rate limit: every 25 downloads, wait for the reset if < 100 calls remain
               n=$((n + 1))
               if [ $((n % 25)) -eq 0 ]; then wait_for_quota 100; fi
@@ -133,8 +138,25 @@ jobs:
           for tag in $(gh release list -L 100 --json tagName -q '.[].tagName' | grep '^history-' || true); do
             gh release download "$tag" -p 'traversals-*.csv.gz' -D trav --skip-existing || true
           done
-          curl -sS -m 300 --data-urlencode 'data=[out:json][timeout:240];area["name"="Chicago"]["boundary"="administrative"]["admin_level"="8"]->.c;node["highway"="traffic_signals"](area.c);out;' \
-            https://overpass-api.de/api/interpreter -o signals.json
+          # Overpass answers busy periods with an error page or an empty body (W3 failed on 2026-12-07, -21 and -28 on
+          # an empty signals.json): retry, keep only valid JSON with elements, else reuse the signals.json of the latest
+          # stop-time-report artifact (its sha256 and osm_base timestamp go into the report either way)
+          ok=0
+          for k in 1 2 3 4 5; do
+            if curl -sSf -m 300 -A "simchicago-archive/1 (GitHub Actions)" -w 'Overpass HTTP %{http_code}, %{size_download} bytes\n' --data-urlencode 'data=[out:json][timeout:240];area["name"="Chicago"]["boundary"="administrative"]["admin_level"="8"]->.c;node["highway"="traffic_signals"](area.c);out;' \
+                 https://overpass-api.de/api/interpreter -o signals.json \
+               && python -c 'import json,sys; sys.exit(0 if json.load(open("signals.json")).get("elements") else 1)'; then ok=1; break; fi
+            echo "Overpass attempt $k gave no usable JSON"; sleep $((60 * k))
+          done
+          if [ "$ok" = 0 ]; then
+            prev=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=stop-time-report&per_page=20" -q '[.artifacts[]|select(.expired|not)][0].workflow_run.id // empty')
+            if [ -n "$prev" ] && gh run download "$prev" -R "$GITHUB_REPOSITORY" -n stop-time-report -D prev-report \
+               && python -c 'import json,sys; sys.exit(0 if json.load(open("prev-report/signals.json")).get("elements") else 1)'; then
+              cp prev-report/signals.json signals.json; echo "Overpass unavailable: signals.json of run $prev reused"
+            else
+              echo "Overpass unavailable and no earlier signals.json: W3 not run this week"; exit 1
+            fi
+          fi
       - name: W3 seconds per stop and the stop-balancing rerun
         if: steps.gate.outputs.run == '1'
         run: python -m simchi.transit.stop_time --traversals trav --signals signals.json --replicates 10
