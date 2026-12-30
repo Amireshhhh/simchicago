@@ -99,7 +99,7 @@ def main(argv=None) -> int:
         sent = alert.send(problems)
         if problems:
             print("alerted:", sent or "no channel configured (set ALERT_WEBHOOK_URL and/or ALERT_ISSUES=on)")
-        return 0
+        return 1 if watch.actionable(problems) else 0
     return 2
 
 
